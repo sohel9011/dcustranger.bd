@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: './',
     plugins: [
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (generated assets) resolve in production builds.

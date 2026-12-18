@@ -30,7 +30,7 @@
     <meta name="apple-mobile-web-app-title" content="dcustranger" />
     <link rel="icon" type="image/png" href="https://imgur.com/zYcOAew.png" />
     <link rel="apple-touch-icon" href="https://imgur.com/zYcOAew.png" />
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="manifest" href="./manifest.json" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -1218,7 +1218,7 @@
       <div id="modal-root"></div>
     </div>
     <script type="module">
-      import { initializeApp, getApps, getApp } from 'firebase/app';
+      import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
       import {
         getAuth,
         GoogleAuthProvider,
@@ -1231,7 +1231,7 @@
         signOut,
         updatePassword,
         updateProfile,
-      } from 'firebase/auth';
+      } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
       import {
         collection,
         deleteDoc,
@@ -1250,9 +1250,18 @@
         updateDoc,
         where,
         writeBatch,
-      } from 'firebase/firestore';
-      import { getDownloadURL, getStorage, ref as storageRef, uploadBytes } from 'firebase/storage';
-      import firebaseConfig from './firebase-applet-config.json';
+      } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+      import { getDownloadURL, getStorage, ref as storageRef, uploadBytes } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js';
+
+      const firebaseConfig = {
+        projectId: 'turing-reducer-k5v9p',
+        appId: '1:692434569438:web:93dc1037358a7b19c01a4f',
+        apiKey: 'AIzaSyDP2f62qisSy19OwzqKVsdDsDnhFcqvnSY',
+        authDomain: 'turing-reducer-k5v9p.firebaseapp.com',
+        firestoreDatabaseId: 'ai-studio-59b85c6a-96f3-403c-9181-cd172dc12d12',
+        storageBucket: 'turing-reducer-k5v9p.firebasestorage.app',
+        messagingSenderId: '692434569438',
+      };
 
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
       const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -1267,11 +1276,11 @@
       const ACADEMIC_DRAFT_KEY = 'dcustranger_signup_academic_v1';
 
       const GENERATED_ASSETS = {
-        heroLounge: '/src/assets/images/campus_adda_banner_1797591632185.jpg',
-        roomDhaka: '/src/assets/images/campus_adda_banner_1797591632185.jpg',
-        roomWorldwide: '/src/assets/images/room_worldwide_connect_1797590414863.jpg',
-        roomTech: '/src/assets/images/room_tech_creative_1797590415437.jpg',
-        defaultCover: '/src/assets/images/default_cover_emerald_1797590415441.jpg',
+        heroLounge: './src/assets/images/campus_adda_banner_1797591632185.jpg',
+        roomDhaka: './src/assets/images/campus_adda_banner_1797591632185.jpg',
+        roomWorldwide: './src/assets/images/room_worldwide_connect_1797590414863.jpg',
+        roomTech: './src/assets/images/room_tech_creative_1797590415437.jpg',
+        defaultCover: './src/assets/images/default_cover_emerald_1797590415441.jpg',
       };
 
       const DEFAULT_SITE_SETTINGS = {
@@ -2239,7 +2248,15 @@
       }
 
       function parseLocationToView() {
-        const path = window.location.pathname.replace(/\/+$/, '') || '/';
+        const rawHash = (window.location.hash || '').replace(/^#/, '');
+        let path = '';
+        if (rawHash && rawHash.startsWith('/')) {
+          path = rawHash.replace(/\/+$/, '') || '/';
+        } else {
+          let pathname = window.location.pathname.replace(/\/+$/, '') || '/';
+          pathname = pathname.replace(/^\/dcustranger\.bd(?=\/|$)/i, '') || '/';
+          path = pathname;
+        }
         if (path === '/' || path === '/index.html') return { name: 'home' };
         if (path === '/explore' || path === '/chat') return { name: 'chat' };
         if (path.startsWith('/chat/')) {
@@ -2253,12 +2270,14 @@
         }
         if (path === '/settings') return { name: 'settings' };
         if (path === '/admin') return { name: 'admin' };
-        return { name: 'notfound' };
+        return { name: 'home' };
       }
 
       function navigate(next, urlPath) {
-        if (window.location.pathname !== urlPath) {
-          window.history.pushState({}, '', urlPath);
+        const normalized = !urlPath || urlPath === '/' ? '/' : urlPath.startsWith('/') ? urlPath : '/' + urlPath;
+        const targetHash = '#' + normalized;
+        if (window.location.hash !== targetHash) {
+          window.history.pushState({}, '', targetHash);
         }
         state.view = next;
         if (next.name !== 'chat') {
@@ -3205,7 +3224,7 @@
               if (latest && latest.senderId !== p.uid && !blocked.has(latest.senderId)) {
                 if (p.preferences?.soundEnabled !== false) playMessageChime();
                 if (p.preferences?.browserNotifications && document.visibilityState === 'hidden' && 'Notification' in window && Notification.permission === 'granted') {
-                  new Notification(`${latest.senderName} in ${activeRoom?.name || 'dcustranger'}`, { body: latest.text.slice(0, 120), icon: '/pwa-192x192.png' });
+                  new Notification(`${latest.senderName} in ${activeRoom?.name || 'dcustranger'}`, { body: latest.text.slice(0, 120), icon: SITE_LOGO_URL });
                 }
               }
             }
@@ -4349,11 +4368,13 @@
         else if (act === 'unblock-user') { await unblockUser(btn.dataset.uid); pushToast('User unblocked.', 'info'); }
         else if (act === 'open-user-profile') navigateProfile(btn.dataset.username);
         else if (act === 'copy-profile') {
-          const url = `${window.location.origin}/profile/${btn.dataset.username}`;
-          try { await navigator.clipboard.writeText(url); state.profileCopied = true; pushToast(`Copied dcustranger.bd/profile/${btn.dataset.username}`, 'success'); renderMainView(false); setTimeout(() => { state.profileCopied = false; if (state.view.name === 'profile') renderMainView(false); }, 2200); } catch { pushToast('Could not copy link.', 'error'); }
+          const baseUrl = window.location.href.split('#')[0];
+          const url = `${baseUrl}#/profile/${encodeURIComponent(btn.dataset.username)}`;
+          try { await navigator.clipboard.writeText(url); state.profileCopied = true; pushToast(`Copied profile link for @${btn.dataset.username}`, 'success'); renderMainView(false); setTimeout(() => { state.profileCopied = false; if (state.view.name === 'profile') renderMainView(false); }, 2200); } catch { pushToast('Could not copy link.', 'error'); }
         }
         else if (act === 'share-profile') {
-          const url = `${window.location.origin}/profile/${btn.dataset.username}`;
+          const baseUrl = window.location.href.split('#')[0];
+          const url = `${baseUrl}#/profile/${encodeURIComponent(btn.dataset.username)}`;
           if (navigator.share) { try { await navigator.share({ title: 'dcustranger profile', url }); return; } catch {} }
           try { await navigator.clipboard.writeText(url); pushToast('Profile link copied.', 'success'); } catch {}
         }
@@ -4379,7 +4400,11 @@
         else if (act === 'google-signin') {
           state.authBusy = true; state.authError = ''; renderModal();
           try { await signInWithPopup(auth, googleProvider); state.authModalOpen = false; pushToast('Signed in with Google.', 'success'); }
-          catch (err) { state.authError = err.message || 'Google sign-in failed.'; }
+          catch (err) {
+            state.authError = err?.code === 'auth/unauthorized-domain'
+              ? `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains to use Google Sign-In here, or use Hidden Mode / Email.`
+              : (err?.message || 'Google sign-in failed.');
+          }
           finally { state.authBusy = false; renderModal(); }
         }
         else if (act === 'verify-refresh') {
@@ -4682,15 +4707,19 @@
         }
       });
 
-      window.addEventListener('popstate', () => {
+      function handleRouteSync() {
         state.view = parseLocationToView();
         if (state.view.name === 'chat' && state.view.roomId) {
           state.selectedRoomId = state.view.roomId;
           state.mobileShowRoomList = false;
         }
+        if (state.view.name === 'profile') loadViewedProfile();
+        if (state.view.name === 'admin') startAdminListeners();
         renderChrome();
         renderMainView(true);
-      });
+      }
+      window.addEventListener('popstate', handleRouteSync);
+      window.addEventListener('hashchange', handleRouteSync);
       window.addEventListener('online', renderOfflineBanner);
       window.addEventListener('offline', renderOfflineBanner);
 
