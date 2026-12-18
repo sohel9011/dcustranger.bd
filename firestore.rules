@@ -89,7 +89,7 @@ service cloud.firestore {
         d.email is string && d.email.size() >= 3 && d.email.size() <= 254 &&
         d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
         isValidUsername(d.username) &&
-        (!('birthYear' in d) || (d.birthYear is int && d.birthYear >= 1900 && d.birthYear <= 2026)) &&
+        (!('birthYear' in d) || (d.birthYear is int && d.birthYear >= 1900 && d.birthYear <= 2100)) &&
         (!('campusName' in d) || (d.campusName is string && d.campusName.size() <= 120)) &&
         (!('subject' in d) || (d.subject is string && d.subject.size() <= 100)) &&
         (!('session' in d) || (d.session is string && d.session.size() <= 40)) &&
