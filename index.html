@@ -1587,6 +1587,7 @@
         GoogleAuthProvider,
         createUserWithEmailAndPassword,
         onAuthStateChanged,
+        sendEmailVerification,
         sendPasswordResetEmail,
         signInWithEmailAndPassword,
         signInWithPopup,
@@ -1628,7 +1629,10 @@
       const googleProvider = new GoogleAuthProvider();
       googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-      const ADMIN_BOOTSTRAP_HASH = '24163d860521f2dc312790330149d0baef845e2c703cd2cdfc619f5d82f4ca9e';
+      const ADMIN_BOOTSTRAP_HASHES = [
+        'db88aedd275070ea25621e8b6f80c66ac4a1a1caf03dc8a89211f8b07f668a69',
+        '24163d860521f2dc312790330149d0baef845e2c703cd2cdfc619f5d82f4ca9e',
+      ];
       const SITE_LOGO_URL = 'https://imgur.com/zYcOAew.png';
       const GUEST_STORAGE_KEY = 'dcustranger_hidden_session_v1';
       const ACADEMIC_DRAFT_KEY = 'dcustranger_signup_academic_v1';
@@ -2108,6 +2112,7 @@
         userAccount: null,
         userProfile: null,
         isBootstrapAdmin: false,
+        isBootstrapEmailMatch: false,
         hasAdminDoc: false,
         adminDocRole: null,
         guestSession: initialGuest,
@@ -2627,6 +2632,7 @@
           state.firebaseUser = user;
           state.authReady = true;
           state.isBootstrapAdmin = false;
+          state.isBootstrapEmailMatch = false;
           if (user) {
             const fallback = user.displayName || user.email?.split('@')[0] || 'Member';
             if (!state.obDisplayName) state.obDisplayName = fallback;
@@ -2634,10 +2640,20 @@
               const clean = fallback.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').slice(0, 18);
               state.obUsername = clean.length >= 3 ? clean : `user_${Math.floor(100 + Math.random() * 900)}`;
             }
-            if (user.email && user.emailVerified) {
+            if (user.email) {
               sha256Hex(user.email).then((digest) => {
-                if (state.firebaseUser?.uid === user.uid && digest === ADMIN_BOOTSTRAP_HASH) {
-                  state.isBootstrapAdmin = true;
+                if (state.firebaseUser?.uid === user.uid && ADMIN_BOOTSTRAP_HASHES.includes(digest)) {
+                  state.isBootstrapEmailMatch = true;
+                  if (user.emailVerified) {
+                    state.isBootstrapAdmin = true;
+                  }
+                  renderChrome();
+                  if (state.view.name === 'home') updateHomeRoomsDom();
+                  if (state.view.name === 'chat') {
+                    updateChatSidebarDom();
+                    updateChatMainDom();
+                  }
+                  if (state.view.name === 'settings' || state.view.name === 'profile') renderMainView(false);
                   if (state.view.name === 'admin') {
                     startAdminListeners();
                     renderMainView(true);
@@ -2653,6 +2669,7 @@
             state.userAccount = null;
             state.userProfile = null;
             state.isBootstrapAdmin = false;
+            state.isBootstrapEmailMatch = false;
             state.hasAdminDoc = false;
             state.adminDocRole = null;
             state.blocks = [];
@@ -2958,6 +2975,7 @@
              </button>`
           : `<button type="button" class="btn-primary btn-sm" data-action="open-auth" data-mode="login">Sign In</button>`;
 
+        const showAdminNav = isAdmin() || isModerator() || state.isBootstrapEmailMatch;
         document.getElementById('site-header').innerHTML = `
           <div class="container header-inner">
             <button type="button" class="brand-btn" data-action="nav-home">
@@ -2969,6 +2987,7 @@
               <button type="button" class="nav-link ${v === 'chat' ? 'active' : ''}" data-action="nav-chat">Community</button>
               <button type="button" class="nav-link ${v === 'profile' ? 'active' : ''}" data-action="nav-profile">Profile</button>
               <button type="button" class="nav-link ${v === 'settings' ? 'active' : ''}" data-action="nav-settings">Settings</button>
+              ${showAdminNav ? `<button type="button" class="nav-link ${v === 'admin' ? 'active' : ''}" data-action="nav-admin">Admin</button>` : ''}
             </nav>
             <div style="flex-shrink:0">${rightHtml}</div>
           </div>`;
@@ -2985,6 +3004,7 @@
                 <button type="button" data-action="nav-chat">Community Rooms</button>
                 <button type="button" data-action="nav-profile">Profiles</button>
                 <button type="button" data-action="nav-settings">Settings</button>
+                ${showAdminNav ? `<button type="button" data-action="nav-admin">Admin</button>` : ''}
               </div>
             </div>
             <div class="muted" style="margin-top:28px;padding-top:20px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;font-size:12px;">
@@ -2993,7 +3013,9 @@
             </div>
           </div>`;
 
-        document.getElementById('mobile-nav').innerHTML = `
+        const mobileNavEl = document.getElementById('mobile-nav');
+        mobileNavEl.style.gridTemplateColumns = `repeat(${showAdminNav ? 5 : 4}, 1fr)`;
+        mobileNavEl.innerHTML = `
           <button type="button" class="mobile-nav-btn ${v === 'home' ? 'active' : ''}" data-action="nav-home">
             ${ico('home', 20)}<span>Home</span>
           </button>
@@ -3005,7 +3027,8 @@
           </button>
           <button type="button" class="mobile-nav-btn ${v === 'settings' ? 'active' : ''}" data-action="nav-settings">
             ${ico('settings', 20)}<span>Settings</span>
-          </button>`;
+          </button>
+          ${showAdminNav ? `<button type="button" class="mobile-nav-btn ${v === 'admin' ? 'active' : ''}" data-action="nav-admin">${ico('shield', 20)}<span>Admin</span></button>` : ''}`;
 
         renderAnnouncement();
       }
@@ -3162,8 +3185,16 @@
                 Community rooms will appear here as soon as they are available.
               </p>
               ${isAdmin() ? `
-                <button type="button" data-action="seed-rooms" class="btn-primary" style="margin-top:20px;" ${state.seeding ? 'disabled' : ''}>
-                  ${ico('plus', 16)} ${state.seeding ? 'Publishing...' : 'Initialize Starter Community Rooms'}
+                <div style="margin-top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+                  <button type="button" data-action="seed-rooms" class="btn-primary" ${state.seeding ? 'disabled' : ''}>
+                    ${ico('plus', 16)} ${state.seeding ? 'Publishing...' : 'Initialize Starter Community Rooms'}
+                  </button>
+                  <button type="button" data-action="nav-admin-rooms" class="btn-secondary">
+                    ${ico('shield', 16)} Open Admin Room Creator
+                  </button>
+                </div>` : state.isBootstrapEmailMatch ? `
+                <button type="button" data-action="nav-admin" class="btn-primary" style="margin-top:20px;">
+                  ${ico('shield', 16)} Verify Admin Email to Create Rooms
                 </button>` : ''}
             </div>`;
         }
@@ -3509,6 +3540,7 @@
                       ${state.profileCopied ? `<span class="text-emerald">${ico('check', 14)}</span> Copied` : `${ico('copy', 14)} Copy Link`}
                     </button>
                     ${isOwn ? `
+                      ${(isAdmin() || isModerator() || state.isBootstrapEmailMatch) ? `<button type="button" class="btn-secondary btn-sm" data-action="nav-admin">${ico('shield', 14)} Admin Console</button>` : ''}
                       <button type="button" class="btn-primary btn-sm" data-action="toggle-profile-edit">
                         ${ico('edit', 14)} ${state.profileEditing ? 'Cancel Edit' : 'Edit Profile'}
                       </button>` : state.firebaseUser ? `
@@ -3698,7 +3730,10 @@
                 <h2 style="font-size:20px;font-weight:700;">Account Information</h2>
                 <p class="muted" style="margin-top:4px;font-size:14px;overflow-wrap:anywhere;">${esc(state.userAccount.email)} · @${esc(state.userAccount.username)}</p>
               </div>
-              <button type="button" class="btn-primary btn-sm" data-action="nav-profile">Edit Profile</button>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                ${(isAdmin() || isModerator() || state.isBootstrapEmailMatch) ? `<button type="button" class="btn-secondary btn-sm" data-action="nav-admin">${ico('shield', 14)} Admin Console</button>` : ''}
+                <button type="button" class="btn-primary btn-sm" data-action="nav-profile">Edit Profile</button>
+              </div>
             </div>
             <div class="grid-3" style="margin-top:20px;">
               <div style="border-radius:12px;border:1px solid var(--border);padding:14px;"><div class="muted" style="font-size:12px;">Account Role</div><div style="margin-top:4px;font-weight:600;text-transform:capitalize;">${esc(state.userAccount.role)}</div></div>
@@ -4782,12 +4817,20 @@
         }
         if (filtered.length === 0) {
           const hasF = Boolean(state.campusFilter.trim() || state.departmentFilter.trim() || state.sessionFilter.trim());
-          const emptyMsg = state.chatCategory === 'bookmarked' && !hasF && !state.searchQuery.trim()
-            ? 'No saved rooms yet. Tap the bookmark icon on any room to save it here.'
-            : 'No matching rooms found.';
+          const noRoomsInDb = state.rooms.length === 0;
+          const emptyMsg = noRoomsInDb
+            ? 'No community rooms created yet.'
+            : state.chatCategory === 'bookmarked' && !hasF && !state.searchQuery.trim()
+              ? 'No saved rooms yet. Tap the bookmark icon on any room to save it here.'
+              : 'No matching rooms found.';
           listEl.innerHTML = `
             <div class="muted" style="padding:24px;text-align:center;font-size:14px;">
               <div>${emptyMsg}</div>
+              ${noRoomsInDb && isAdmin() ? `
+                <div style="margin-top:14px;display:flex;flex-direction:column;gap:8px;">
+                  <button type="button" data-action="seed-rooms" class="btn-primary btn-sm" ${state.seeding ? 'disabled' : ''}>${ico('plus', 14)} ${state.seeding ? 'Publishing...' : 'Initialize Starter Rooms'}</button>
+                  <button type="button" data-action="nav-admin-rooms" class="btn-secondary btn-sm">${ico('shield', 14)} Create Room in Admin</button>
+                </div>` : noRoomsInDb && state.isBootstrapEmailMatch ? `<button type="button" data-action="nav-admin" class="btn-primary btn-sm" style="margin-top:12px;">${ico('shield', 14)} Verify Admin to Create Rooms</button>` : ''}
               ${hasF ? `<button type="button" data-action="clear-all-filters" class="btn-secondary btn-sm" style="margin-top:12px;">Clear Quick Filters</button>` : ''}
               ${state.chatCategory === 'bookmarked' ? `<button type="button" data-action="set-chat-cat" data-cat="all" class="btn-secondary btn-sm" style="margin-top:12px;">Browse All Rooms</button>` : ''}
             </div>`;
@@ -4854,11 +4897,18 @@
         const activeRoom = getActiveRoom();
         const p = getActiveParticipant();
         if (!activeRoom) {
+          const noRoomsInDb = state.rooms.length === 0;
           main.innerHTML = `
             <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center;">
               <span class="text-emerald">${ico('chat', 40)}</span>
-              <h3 style="margin-top:16px;font-size:20px;font-weight:600;">Select a community room</h3>
-              <p class="muted" style="margin-top:8px;max-width:340px;font-size:14px;">Choose Campus Adda or any topic lounge from the sidebar to join hiddenly and start chatting.</p>
+              <h3 style="margin-top:16px;font-size:20px;font-weight:600;">${noRoomsInDb ? 'No community rooms yet' : 'Select a community room'}</h3>
+              <p class="muted" style="margin-top:8px;max-width:360px;font-size:14px;">${noRoomsInDb ? 'Create a room from the Admin Console or publish the 5 starter rooms to start chatting and live voice calls.' : 'Choose Campus Adda or any topic lounge from the sidebar to join hiddenly and start chatting.'}</p>
+              ${noRoomsInDb && isAdmin() ? `
+                <div style="margin-top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:10px;">
+                  <button type="button" data-action="seed-rooms" class="btn-primary" ${state.seeding ? 'disabled' : ''}>${ico('plus', 16)} ${state.seeding ? 'Publishing...' : 'Initialize Starter Rooms'}</button>
+                  <button type="button" data-action="nav-admin-rooms" class="btn-secondary">${ico('shield', 16)} Create Custom Room</button>
+                </div>` : noRoomsInDb && state.isBootstrapEmailMatch ? `
+                <button type="button" data-action="nav-admin" class="btn-primary" style="margin-top:20px;">${ico('shield', 16)} Verify Admin Email</button>` : ''}
             </div>`;
           return;
         }
@@ -5144,7 +5194,7 @@
               state.allUsers = snap.docs.map((d) => d.data());
               if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'users')) renderMainView(false);
             },
-            () => {}
+            (err) => { console.warn('Admin users listener error:', err); }
           );
           unsubAdminAnns = onSnapshot(
             query(collection(db, 'announcements'), limit(50)),
@@ -5152,7 +5202,7 @@
               state.allAnnouncements = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
               if (state.view.name === 'admin' && state.adminSection === 'website') renderMainView(false);
             },
-            () => {}
+            (err) => { console.warn('Admin announcements listener error:', err); }
           );
         }
         unsubAdminRooms = onSnapshot(
@@ -5161,7 +5211,7 @@
             state.allRooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
             if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'rooms')) renderMainView(false);
           },
-          () => {}
+          (err) => { console.warn('Admin rooms listener error:', err); }
         );
         unsubAdminReports = onSnapshot(
           query(collection(db, 'reports'), limit(100)),
@@ -5171,7 +5221,7 @@
               .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
             if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'moderation')) renderMainView(false);
           },
-          () => {}
+          (err) => { console.warn('Admin reports listener error:', err); }
         );
       }
 
@@ -5193,6 +5243,23 @@
       function renderAdminView() {
         const admin = isAdmin(), mod = isModerator();
         if (!state.firebaseUser || (!admin && !mod)) {
+          if (state.firebaseUser && state.isBootstrapEmailMatch && !state.firebaseUser.emailVerified) {
+            return `
+              <div class="container page-pad" style="max-width:580px;text-align:center;">
+                <div class="glass-panel" style="border-radius:24px;padding:36px;">
+                  <span class="text-emerald">${ico('shield', 40)}</span>
+                  <h1 style="margin-top:14px;font-size:24px;font-weight:700;">Verify Admin Email to Unlock Console</h1>
+                  <p class="muted" style="margin-top:8px;font-size:14px;line-height:1.6;">
+                    You are signed in with admin email <strong>${esc(state.firebaseUser.email)}</strong>, but email verification is required before Firestore unlocks user records and room creation.
+                  </p>
+                  <div style="margin-top:22px;display:flex;flex-direction:column;gap:10px;">
+                    <button type="button" class="btn-primary" data-action="google-signin">Continue with Google (Instant Verify)</button>
+                    <button type="button" class="btn-secondary" data-action="send-admin-verification">Send Verification Email</button>
+                    <button type="button" class="btn-secondary" data-action="refresh-admin-verification">I've Verified — Refresh Access</button>
+                  </div>
+                </div>
+              </div>`;
+          }
           return render404View();
         }
         const pendingReports = state.reports.filter((r) => r.status === 'pending').length;
@@ -5239,7 +5306,7 @@
                 <table class="data-table">
                   <thead><tr><th>Member</th><th>Email</th><th>Role</th><th>Status</th><th style="text-align:right;">Actions</th></tr></thead>
                   <tbody>
-                    ${users.map((u) => `
+                    ${users.length === 0 ? `<tr><td colspan="5" class="muted" style="text-align:center;padding:24px;">${q ? 'No matching users found.' : 'No registered members yet.'}</td></tr>` : users.map((u) => `
                       <tr>
                         <td>
                           <div style="font-weight:600;">${esc(u.displayName)}</div>
@@ -5295,8 +5362,11 @@
                   </div>
                 </form>` : ''}
               <div class="glass-panel" style="border-radius:18px;padding:24px;display:flex;flex-direction:column;gap:12px;">
-                <h2 style="font-size:18px;font-weight:700;">Existing Rooms (${state.allRooms.length})</h2>
-                ${state.allRooms.map((r) => `
+                <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+                  <h2 style="font-size:18px;font-weight:700;">Existing Rooms (${state.allRooms.length})</h2>
+                  ${state.allRooms.length === 0 && admin ? `<button type="button" data-action="seed-rooms" class="btn-secondary btn-sm" ${state.seeding ? 'disabled' : ''}>${ico('plus', 14)} ${state.seeding ? 'Publishing...' : 'Initialize Starter Rooms'}</button>` : ''}
+                </div>
+                ${state.allRooms.length === 0 ? `<p class="muted" style="font-size:14px;">No rooms yet. Use the form or click "Initialize Starter Rooms" to publish rooms immediately.</p>` : state.allRooms.map((r) => `
                   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:14px;">
                     <div>
                       <div style="font-weight:600;">${esc(r.name)}</div>
@@ -5598,6 +5668,30 @@
         else if (act === 'nav-profile') navigateProfile();
         else if (act === 'nav-settings') navigate({ name: 'settings' }, '/settings');
         else if (act === 'nav-admin') navigate({ name: 'admin' }, '/admin');
+        else if (act === 'nav-admin-rooms') { state.adminSection = 'rooms'; navigate({ name: 'admin' }, '/admin'); }
+        else if (act === 'send-admin-verification') {
+          if (!state.firebaseUser) return;
+          try {
+            await sendEmailVerification(state.firebaseUser);
+            pushToast(`Verification email sent to ${state.firebaseUser.email}. Check your inbox or spam folder.`, 'success');
+          } catch (err) { pushToast(err.message || 'Could not send verification email.', 'error'); }
+        }
+        else if (act === 'refresh-admin-verification') {
+          if (!state.firebaseUser) return;
+          try {
+            await state.firebaseUser.reload();
+            await state.firebaseUser.getIdToken(true);
+            if (state.firebaseUser.emailVerified) {
+              state.isBootstrapAdmin = true;
+              renderChrome();
+              startAdminListeners();
+              renderMainView(true);
+              pushToast('Admin access unlocked!', 'success');
+            } else {
+              pushToast('Email is not verified yet. Please click the link in your email or sign in with Google.', 'info');
+            }
+          } catch (err) { pushToast(err.message || 'Could not refresh status.', 'error'); }
+        }
         else if (act === 'open-auth') openAuth(btn.dataset.mode || 'login');
         else if (act === 'close-auth') { state.authModalOpen = false; renderModal(); }
         else if (act === 'set-auth-mode') { state.authMode = btn.dataset.mode; state.authError = ''; state.authInfo = ''; renderModal(); }
@@ -5627,12 +5721,17 @@
           try {
             const batch = writeBatch(db);
             for (const r of STARTER_ROOMS) {
-              batch.set(doc(db, 'chatRooms', r.id), { ...r, createdBy: state.firebaseUser.uid, memberCount: 0, messageCount: 0, moderators: [state.firebaseUser.uid], status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+              const { id, ...roomData } = r;
+              batch.set(doc(db, 'chatRooms', id), { ...roomData, createdBy: state.firebaseUser.uid, memberCount: 0, messageCount: 0, moderators: [state.firebaseUser.uid], status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
             }
             await batch.commit();
             pushToast('Starter community rooms published to Firestore.', 'success');
           } catch (err) { pushToast(err.message || 'Seed failed.', 'error'); }
-          finally { state.seeding = false; renderMainView(false); }
+          finally {
+            state.seeding = false;
+            if (state.view.name === 'chat') { updateChatSidebarDom(); updateChatMainDom(); }
+            else renderMainView(false);
+          }
         } else if (act === 'set-chat-cat') { state.chatCategory = btn.dataset.cat; updateChatSidebarDom(); }
         else if (act === 'select-room') { state.selectedRoomId = btn.dataset.roomId; state.mobileShowRoomList = false; updateChatSidebarDom(); syncRoomMembershipListener(); }
         else if (act === 'mobile-back-rooms') { state.mobileShowRoomList = true; updateChatSidebarDom(); }

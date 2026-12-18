@@ -330,8 +330,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     try {
       const batch = writeBatch(db);
       for (const r of STARTER_ROOMS) {
-        batch.set(doc(db, 'chatRooms', r.id), {
-          ...r,
+        const { id, ...roomData } = r;
+        batch.set(doc(db, 'chatRooms', id), {
+          ...roomData,
           createdBy: firebaseUser.uid,
           memberCount: 0,
           messageCount: 0,

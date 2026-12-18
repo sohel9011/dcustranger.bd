@@ -31,7 +31,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase';
-import { ADMIN_BOOTSTRAP_HASH, DEFAULT_SITE_SETTINGS } from '../lib/constants';
+import { ADMIN_BOOTSTRAP_HASHES, DEFAULT_SITE_SETTINGS } from '../lib/constants';
 import type {
   Announcement,
   ChatRoom,
@@ -268,7 +268,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               const hex = Array.from(new Uint8Array(buf))
                 .map((b) => b.toString(16).padStart(2, '0'))
                 .join('');
-              if (hex === ADMIN_BOOTSTRAP_HASH) {
+              if (ADMIN_BOOTSTRAP_HASHES.includes(hex)) {
                 setIsBootstrapAdmin(true);
               }
             })

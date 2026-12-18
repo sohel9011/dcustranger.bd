@@ -1,6 +1,10 @@
 import type { RoomCategory, SiteSettings } from '../types/app';
 
-export const ADMIN_BOOTSTRAP_HASH = '24163d860521f2dc312790330149d0baef845e2c703cd2cdfc619f5d82f4ca9e';
+export const ADMIN_BOOTSTRAP_HASHES = [
+  'db88aedd275070ea25621e8b6f80c66ac4a1a1caf03dc8a89211f8b07f668a69',
+  '24163d860521f2dc312790330149d0baef845e2c703cd2cdfc619f5d82f4ca9e',
+];
+export const ADMIN_BOOTSTRAP_HASH = ADMIN_BOOTSTRAP_HASHES[1];
 export const SITE_LOGO_URL = 'https://imgur.com/zYcOAew.png';
 
 export const GENERATED_ASSETS = {

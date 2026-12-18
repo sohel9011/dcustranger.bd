@@ -5,6 +5,7 @@ import {
   Megaphone,
   MessageSquare,
   Settings,
+  Shield,
   User,
   X,
 } from 'lucide-react';
@@ -43,12 +44,15 @@ const AppShell: React.FC = () => {
   const {
     firebaseUser,
     userProfile,
+    isAdmin,
+    isModerator,
     siteSettings,
     announcements,
     theme,
     toasts,
     dismissToast,
   } = useApp();
+  const showAdminNav = isAdmin || isModerator;
 
   const [view, setView] = useState<AppView>(() => parseLocationToView());
   const [chatCategory, setChatCategory] = useState<RoomCategory | 'all'>('all');
@@ -170,6 +174,17 @@ const AppShell: React.FC = () => {
             >
               Settings
             </button>
+            {showAdminNav && (
+              <button
+                type="button"
+                onClick={() => navigate({ name: 'admin' }, '/admin')}
+                className={`hover:text-[#061510] dark:hover:text-[#F4FFF9] transition-colors whitespace-nowrap shrink-0 ${
+                  view.name === 'admin' ? 'text-[#129E75] dark:text-[#20C997] font-semibold' : ''
+                }`}
+              >
+                Admin
+              </button>
+            )}
           </nav>
 
           {/* Zone 3: 1 Primary Action */}
@@ -325,7 +340,9 @@ const AppShell: React.FC = () => {
       {/* Mobile Bottom Navigation Bar (Thumb-Zone Friendly, 44px+ touch hitboxes) */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 border-t border-[#061510]/10 dark:border-white/10 bg-[#F5FAF7]/95 dark:bg-[#061510]/95 backdrop-blur-lg grid grid-cols-4 items-center px-2"
+        className={`md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 border-t border-[#061510]/10 dark:border-white/10 bg-[#F5FAF7]/95 dark:bg-[#061510]/95 backdrop-blur-lg grid ${
+          showAdminNav ? 'grid-cols-5' : 'grid-cols-4'
+        } items-center px-2`}
       >
         <button
           type="button"
@@ -369,6 +386,20 @@ const AppShell: React.FC = () => {
           <Settings className="h-5 w-5" />
           <span className="mt-0.5">Settings</span>
         </button>
+        {showAdminNav && (
+          <button
+            type="button"
+            onClick={() => navigate({ name: 'admin' }, '/admin')}
+            className={`flex flex-col items-center justify-center min-h-[44px] text-[11px] font-medium ${
+              view.name === 'admin'
+                ? 'text-[#20C997]'
+                : 'text-[#4A6659] dark:text-[#91A89D]'
+            }`}
+          >
+            <Shield className="h-5 w-5" />
+            <span className="mt-0.5">Admin</span>
+          </button>
+        )}
       </nav>
 
       {/* Toast Notifications */}
