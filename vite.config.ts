@@ -6,8 +6,8 @@ export default defineConfig(() => {
   return {
     base: './',
     plugins: [
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (generated assets) resolve in production builds.
+      // Copies src/assets and firebase-applet-config.json into dist/ so relative URLs
+      // resolve in production builds.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -18,6 +18,11 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+          }
+          const srcConfig = path.resolve(__dirname, 'firebase-applet-config.json');
+          const distConfig = path.resolve(distDir, 'firebase-applet-config.json');
+          if (fs.existsSync(distDir) && fs.existsSync(srcConfig)) {
+            fs.copyFileSync(srcConfig, distConfig);
           }
         },
       },

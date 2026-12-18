@@ -607,6 +607,7 @@
         text-align: left;
         display: flex;
         flex-direction: column;
+        cursor: pointer;
         box-shadow: 0 4px 16px rgba(6, 21, 16, 0.06);
         transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
         will-change: transform;
@@ -621,6 +622,7 @@
         transform: translateY(-4px) scale(1.015);
         border-color: rgba(32, 201, 151, 0.48);
         box-shadow: 0 18px 36px -10px rgba(6, 21, 16, 0.16), 0 0 0 1px rgba(32, 201, 151, 0.18);
+        outline: none;
       }
 
       html.dark .room-card:hover,
@@ -675,6 +677,89 @@
         justify-content: space-between;
         font-size: 12px;
         color: rgba(244, 255, 249, 0.92);
+      }
+
+      .room-bookmark-fab {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 3;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(6, 21, 16, 0.72);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        color: #F4FFF9;
+        transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+      }
+
+      .room-bookmark-fab:hover {
+        transform: scale(1.08);
+        border-color: rgba(32, 201, 151, 0.65);
+        background: rgba(6, 21, 16, 0.9);
+      }
+
+      .room-bookmark-fab.saved {
+        background: rgba(32, 201, 151, 0.22);
+        border-color: rgba(32, 201, 151, 0.75);
+        color: #20C997;
+      }
+
+      .saved-rooms-strip {
+        margin-top: 24px;
+        border-radius: 16px;
+        padding: 16px 18px;
+      }
+
+      .saved-rooms-grid {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+        gap: 12px;
+      }
+
+      .saved-room-card {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
+        border: 1px solid rgba(32, 201, 151, 0.26);
+        background: var(--surface-alt);
+        cursor: pointer;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background 0.2s ease;
+      }
+
+      .saved-room-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(32, 201, 151, 0.55);
+        background: rgba(32, 201, 151, 0.08);
+      }
+
+      .room-row-bookmark {
+        flex-shrink: 0;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--text-muted);
+        transition: color 0.15s ease, background 0.15s ease;
+      }
+
+      .room-row-bookmark:hover {
+        background: rgba(32, 201, 151, 0.12);
+        color: var(--emerald-text);
+      }
+
+      .room-row-bookmark.saved {
+        color: var(--emerald-text);
       }
 
       .topics-grid {
@@ -875,6 +960,7 @@
         align-items: flex-start;
         gap: 12px;
         border-bottom: 1px solid var(--border);
+        cursor: pointer;
         transition: background 0.15s ease;
       }
 
@@ -1393,7 +1479,11 @@
       } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
       import { getDownloadURL, getStorage, ref as storageRef, uploadBytes } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js';
 
-      import firebaseConfig from './firebase-applet-config.json';
+      const firebaseConfigResp = await fetch('./firebase-applet-config.json');
+      if (!firebaseConfigResp.ok) {
+        throw new Error(`Failed to load Firebase configuration (${firebaseConfigResp.status})`);
+      }
+      const firebaseConfig = await firebaseConfigResp.json();
 
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
       const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -1548,6 +1638,7 @@
 
       const CATEGORIES = [
         { id: 'all', label: 'All Rooms' },
+        { id: 'bookmarked', label: 'Saved' },
         { id: 'bangladesh', label: 'Campus Adda' },
         { id: 'worldwide', label: 'Worldwide' },
         { id: 'topic', label: 'Topics' },
@@ -1636,8 +1727,40 @@
           pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
           volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
           phoneOff: '<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/>',
+          bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>',
+          bookmarkFilled: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" fill="currentColor"/>',
         }[name] || '';
         return `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+      }
+
+      const OperationType = {
+        CREATE: 'create',
+        UPDATE: 'update',
+        DELETE: 'delete',
+        LIST: 'list',
+        GET: 'get',
+        WRITE: 'write',
+      };
+
+      function handleFirestoreError(error, operationType, path) {
+        const errInfo = {
+          error: error instanceof Error ? error.message : String(error),
+          authInfo: {
+            userId: auth.currentUser?.uid,
+            email: auth.currentUser?.email,
+            emailVerified: auth.currentUser?.emailVerified,
+            isAnonymous: auth.currentUser?.isAnonymous,
+            tenantId: auth.currentUser?.tenantId,
+            providerInfo: auth.currentUser?.providerData?.map((provider) => ({
+              providerId: provider.providerId,
+              email: provider.email,
+            })) || [],
+          },
+          operationType,
+          path,
+        };
+        console.error('Firestore Error: ', JSON.stringify(errInfo));
+        throw new Error(JSON.stringify(errInfo));
       }
 
       let audioCtx = null;
@@ -1772,6 +1895,7 @@
                   language: 'Bengali & English', country: 'Bangladesh', messagePermission: 'community',
                 },
                 blocked: Array.isArray(p.blocked) ? p.blocked : [],
+                bookmarkedRooms: Array.isArray(p.bookmarkedRooms) ? p.bookmarkedRooms : [],
               };
             }
           }
@@ -1788,6 +1912,7 @@
             language: 'Bengali & English', country: 'Bangladesh', messagePermission: 'community',
           },
           blocked: [],
+          bookmarkedRooms: [],
         };
         try { localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(created)); } catch {}
         return created;
@@ -1826,6 +1951,7 @@
         announcements: [],
         dismissedAnnIds: [],
         blocks: [],
+        bookmarkedRoomIds: Array.isArray(initialGuest.bookmarkedRooms) ? [...initialGuest.bookmarkedRooms] : [],
         notifications: [],
         currentPresenceRoom: '',
         theme: initialGuest.preferences.theme || 'dark',
@@ -2054,7 +2180,7 @@
         renderToasts();
       }
 
-      let unsubUser = null, unsubProfile = null, unsubAdmin = null, unsubBlocks = null, unsubNotifs = null;
+      let unsubUser = null, unsubProfile = null, unsubAdmin = null, unsubBlocks = null, unsubNotifs = null, unsubBookmarks = null;
       let unsubMemberCheck = null, unsubMsgs = null, unsubMembers = null, unsubTyping = null;
       let unsubVoicePeers = null, unsubVoiceSignals = null;
       let unsubAdminUsers = null, unsubAdminRooms = null, unsubAdminReports = null, unsubAdminAnns = null;
@@ -2076,8 +2202,8 @@
       const voicePendingIce = new Map();
 
       function stopAccountListeners() {
-        [unsubUser, unsubProfile, unsubAdmin, unsubBlocks, unsubNotifs].forEach((fn) => fn && fn());
-        unsubUser = unsubProfile = unsubAdmin = unsubBlocks = unsubNotifs = null;
+        [unsubUser, unsubProfile, unsubAdmin, unsubBlocks, unsubNotifs, unsubBookmarks].forEach((fn) => fn && fn());
+        unsubUser = unsubProfile = unsubAdmin = unsubBlocks = unsubNotifs = unsubBookmarks = null;
       }
 
       function stopAdminListeners() {
@@ -2216,6 +2342,22 @@
               if (state.view.name === 'settings') renderMainView(true);
             }
           );
+          unsubBookmarks = onSnapshot(
+            query(collection(db, 'users', uid, 'bookmarks'), limit(100)),
+            (snap) => {
+              state.bookmarkedRoomIds = snap.docs.map((d) => d.id);
+              refreshBookmarkViews();
+            },
+            (err) => {
+              try {
+                handleFirestoreError(err, OperationType.LIST, `users/${uid}/bookmarks`);
+              } catch {}
+              state.bookmarkedRoomIds = loadLocalBookmarks(uid);
+              refreshBookmarkViews();
+            }
+          );
+        } else {
+          state.bookmarkedRoomIds = loadLocalBookmarks(uid);
         }
       }
 
@@ -2325,13 +2467,107 @@
             state.adminDocRole = null;
             state.blocks = [];
             state.notifications = [];
+            state.bookmarkedRoomIds = Array.isArray(state.guestSession.bookmarkedRooms) ? [...state.guestSession.bookmarkedRooms] : [];
             refreshPresenceHeartbeat();
             renderChrome();
             renderModal();
-            if (state.view.name === 'chat') syncRoomMembershipListener();
-            else renderMainView(true);
+            if (state.view.name === 'chat') {
+              updateChatSidebarDom();
+              syncRoomMembershipListener();
+            } else renderMainView(true);
           }
         });
+      }
+
+      function loadLocalBookmarks(uid) {
+        try {
+          const raw = localStorage.getItem(`dcustranger_bookmarks_${uid}`);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+      }
+
+      function saveLocalBookmarks(uid, ids) {
+        try { localStorage.setItem(`dcustranger_bookmarks_${uid}`, JSON.stringify(ids)); } catch {}
+      }
+
+      function getBookmarkedSet() {
+        return new Set(state.bookmarkedRoomIds || []);
+      }
+
+      function isRoomBookmarked(roomId) {
+        return Boolean(roomId) && getBookmarkedSet().has(roomId);
+      }
+
+      function refreshBookmarkViews() {
+        if (state.view.name === 'home') updateHomeRoomsDom();
+        if (state.view.name === 'chat') {
+          updateChatSidebarDom();
+          const btn = document.getElementById('btn-header-bookmark');
+          if (btn && state.selectedRoomId) {
+            const saved = isRoomBookmarked(state.selectedRoomId);
+            btn.classList.toggle('saved', saved);
+            btn.style.borderColor = saved ? 'rgba(32,201,151,0.55)' : '';
+            btn.style.color = saved ? 'var(--emerald-text)' : '';
+            btn.title = saved ? 'Remove from saved rooms' : 'Save room to bookmarks';
+            btn.setAttribute('aria-pressed', saved ? 'true' : 'false');
+            btn.innerHTML = `${ico(saved ? 'bookmarkFilled' : 'bookmark', 15)}<span style="margin-left:4px;">${saved ? 'Saved' : 'Save'}</span>`;
+          }
+        }
+      }
+
+      async function toggleRoomBookmark(roomId) {
+        if (!roomId) return;
+        const room = state.rooms.find((r) => r.id === roomId);
+        const roomName = room?.name || 'Room';
+        const currentlySaved = isRoomBookmarked(roomId);
+        const fu = state.firebaseUser;
+
+        if (!fu || !fu.emailVerified) {
+          const uid = fu?.uid || state.guestSession.uid;
+          const next = currentlySaved
+            ? (state.bookmarkedRoomIds || []).filter((id) => id !== roomId)
+            : [...new Set([roomId, ...(state.bookmarkedRoomIds || [])])];
+          state.bookmarkedRoomIds = next;
+          if (!fu) {
+            persistGuestSession((prev) => ({ ...prev, bookmarkedRooms: next }));
+          } else {
+            saveLocalBookmarks(uid, next);
+          }
+          refreshBookmarkViews();
+          pushToast(currentlySaved ? `Removed ${roomName} from saved rooms.` : `Saved ${roomName} for quick access.`, currentlySaved ? 'info' : 'success');
+          return;
+        }
+
+        const path = `users/${fu.uid}/bookmarks/${roomId}`;
+        try {
+          if (currentlySaved) {
+            await deleteDoc(doc(db, 'users', fu.uid, 'bookmarks', roomId));
+            state.bookmarkedRoomIds = state.bookmarkedRoomIds.filter((id) => id !== roomId);
+            pushToast(`Removed ${roomName} from saved rooms.`, 'info');
+          } else {
+            await setDoc(doc(db, 'users', fu.uid, 'bookmarks', roomId), {
+              uid: fu.uid,
+              roomId,
+              createdAt: serverTimestamp(),
+            });
+            state.bookmarkedRoomIds = [...new Set([roomId, ...state.bookmarkedRoomIds])];
+            pushToast(`Saved ${roomName} for quick access.`, 'success');
+          }
+          saveLocalBookmarks(fu.uid, state.bookmarkedRoomIds);
+          refreshBookmarkViews();
+        } catch (err) {
+          const next = currentlySaved
+            ? state.bookmarkedRoomIds.filter((id) => id !== roomId)
+            : [...new Set([roomId, ...state.bookmarkedRoomIds])];
+          state.bookmarkedRoomIds = next;
+          saveLocalBookmarks(fu.uid, next);
+          refreshBookmarkViews();
+          try {
+            handleFirestoreError(err, currentlySaved ? OperationType.DELETE : OperationType.CREATE, path);
+          } catch {}
+          pushToast(currentlySaved ? `Removed ${roomName} from saved rooms.` : `Saved ${roomName} locally.`, currentlySaved ? 'info' : 'success');
+        }
       }
 
       async function checkUsernameAvailable(username) {
@@ -2695,6 +2931,38 @@
         if (state.view.name === 'admin' && state.adminSection === 'overview') renderMainView(false);
       }
 
+      function renderSavedRoomsQuickMarkup() {
+        const savedSet = getBookmarkedSet();
+        const savedRooms = state.rooms.filter((r) => savedSet.has(r.id));
+        if (savedRooms.length === 0) return '';
+        return `
+          <div class="saved-rooms-strip glass-panel">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;">
+                <span class="text-emerald">${ico('bookmarkFilled', 16)}</span>
+                <span>Saved Rooms</span>
+                <span class="font-mono-nums muted" style="font-size:12px;">(${savedRooms.length})</span>
+              </div>
+              <button type="button" class="text-emerald" data-action="open-topic" data-cat="bookmarked" style="font-size:12px;font-weight:600;">
+                Open saved in Chat →
+              </button>
+            </div>
+            <div class="saved-rooms-grid">
+              ${savedRooms.map((r) => `
+                <div role="button" tabindex="0" class="saved-room-card" data-action="open-room" data-room-id="${esc(r.id)}">
+                  <img src="${esc(r.coverImage || GENERATED_ASSETS.defaultCover)}" alt="${esc(r.name)}" referrerpolicy="no-referrer" style="width:38px;height:38px;border-radius:10px;object-fit:cover;flex-shrink:0;" />
+                  <div style="min-width:0;flex:1;">
+                    <div class="font-display truncate" style="font-size:13px;font-weight:600;">${esc(r.name)}</div>
+                    <div class="muted truncate" style="font-size:11px;">${r.memberCount || 0} joined · ${esc(r.language)}</div>
+                  </div>
+                  <button type="button" class="room-row-bookmark saved" data-action="toggle-bookmark" data-room-id="${esc(r.id)}" title="Remove bookmark" aria-label="Remove ${esc(r.name)} from saved rooms">
+                    ${ico('bookmarkFilled', 15)}
+                  </button>
+                </div>`).join('')}
+            </div>
+          </div>`;
+      }
+
       function renderHomeRoomsMarkup() {
         if (state.roomsLoading) {
           return `<div class="rooms-grid">${[1, 2, 3].map(() => `<div class="skeleton" style="height:256px;"></div>`).join('')}</div>`;
@@ -2713,12 +2981,27 @@
                 </button>` : ''}
             </div>`;
         }
+        const savedSet = getBookmarkedSet();
         return `
+          ${renderSavedRoomsQuickMarkup()}
           <div class="rooms-grid">
-            ${state.rooms.slice(0, 6).map((r) => `
-              <button type="button" class="room-card glass-panel" data-action="open-room" data-room-id="${esc(r.id)}">
+            ${state.rooms.slice(0, 6).map((r) => {
+              const saved = savedSet.has(r.id);
+              return `
+              <div role="button" tabindex="0" class="room-card glass-panel" data-action="open-room" data-room-id="${esc(r.id)}">
                 <div class="room-card-img">
                   <img src="${esc(r.coverImage || GENERATED_ASSETS.defaultCover)}" alt="${esc(r.name)}" referrerpolicy="no-referrer" loading="lazy" />
+                  <button
+                    type="button"
+                    class="room-bookmark-fab ${saved ? 'saved' : ''}"
+                    data-action="toggle-bookmark"
+                    data-room-id="${esc(r.id)}"
+                    title="${saved ? 'Remove from saved rooms' : 'Save room for quick access'}"
+                    aria-label="${saved ? `Remove ${esc(r.name)} from saved rooms` : `Save ${esc(r.name)}`}"
+                    aria-pressed="${saved ? 'true' : 'false'}"
+                  >
+                    ${ico(saved ? 'bookmarkFilled' : 'bookmark', 16)}
+                  </button>
                   <div class="room-card-img-meta">
                     <span style="text-transform:capitalize;">${esc(r.category === 'bangladesh' ? 'Campus Adda' : r.category)}</span>
                     <span class="font-mono-nums">${r.memberCount || 0} joined · ${r.minAge || 13}+</span>
@@ -2734,7 +3017,8 @@
                     <span class="text-emerald room-open-cta" style="font-weight:600;display:inline-flex;align-items:center;gap:4px;">Open room ${ico('arrowRight', 14)}</span>
                   </div>
                 </div>
-              </button>`).join('')}
+              </div>`;
+            }).join('')}
           </div>`;
       }
 
@@ -3384,8 +3668,10 @@
         const sf = state.sessionFilter.trim().toLowerCase();
         const visMsgs = getFilteredMessages();
         const filtMems = getFilteredMembers();
+        const savedSet = getBookmarkedSet();
         const filtered = state.rooms.filter((r) => {
-          if (state.chatCategory !== 'all' && r.category !== state.chatCategory) return false;
+          if (state.chatCategory === 'bookmarked' && !savedSet.has(r.id)) return false;
+          if (state.chatCategory !== 'all' && state.chatCategory !== 'bookmarked' && r.category !== state.chatCategory) return false;
           if (
             q &&
             !r.name.toLowerCase().includes(q) &&
@@ -4286,10 +4572,15 @@
         const cntEl = document.getElementById('chat-rooms-live-count');
         if (cntEl) cntEl.textContent = `${filtered.length} of ${state.rooms.length} live`;
 
+        const savedSet = getBookmarkedSet();
+        const savedCount = state.rooms.filter((r) => savedSet.has(r.id)).length;
         const pills = document.getElementById('chat-cat-pills');
         if (pills) {
           pills.querySelectorAll('.cat-pill').forEach((btn) => {
             btn.classList.toggle('active', btn.dataset.cat === state.chatCategory);
+            if (btn.dataset.cat === 'bookmarked') {
+              btn.textContent = savedCount > 0 ? `Saved (${savedCount})` : 'Saved';
+            }
           });
         }
 
@@ -4299,10 +4590,14 @@
         }
         if (filtered.length === 0) {
           const hasF = Boolean(state.campusFilter.trim() || state.departmentFilter.trim() || state.sessionFilter.trim());
+          const emptyMsg = state.chatCategory === 'bookmarked' && !hasF && !state.searchQuery.trim()
+            ? 'No saved rooms yet. Tap the bookmark icon on any room to save it here.'
+            : 'No matching rooms found.';
           listEl.innerHTML = `
             <div class="muted" style="padding:24px;text-align:center;font-size:14px;">
-              <div>No matching rooms found.</div>
+              <div>${emptyMsg}</div>
               ${hasF ? `<button type="button" data-action="clear-all-filters" class="btn-secondary btn-sm" style="margin-top:12px;">Clear Quick Filters</button>` : ''}
+              ${state.chatCategory === 'bookmarked' ? `<button type="button" data-action="set-chat-cat" data-cat="all" class="btn-secondary btn-sm" style="margin-top:12px;">Browse All Rooms</button>` : ''}
             </div>`;
           return;
         }
@@ -4312,13 +4607,27 @@
             const lastRead = state.joinedRoomReads[r.id];
             const updated = r.updatedAt?.toMillis?.() || 0;
             const unread = typeof lastRead === 'number' && updated > lastRead + 1000 && !sel;
+            const saved = savedSet.has(r.id);
             return `
-              <button type="button" class="room-row ${sel ? 'selected' : ''}" data-action="select-room" data-room-id="${esc(r.id)}">
+              <div role="button" tabindex="0" class="room-row ${sel ? 'selected' : ''}" data-action="select-room" data-room-id="${esc(r.id)}">
                 <img src="${esc(r.coverImage || GENERATED_ASSETS.defaultCover)}" alt="${esc(r.name)}" referrerpolicy="no-referrer" class="room-thumb" />
                 <div style="min-width:0;flex:1;">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
                     <span class="font-display truncate" style="font-size:14px;font-weight:600;">${esc(r.name)}</span>
-                    ${unread ? `<span style="width:8px;height:8px;border-radius:9999px;background:#FF607A;flex-shrink:0;" title="New messages"></span>` : ''}
+                    <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                      ${unread ? `<span style="width:8px;height:8px;border-radius:9999px;background:#FF607A;flex-shrink:0;" title="New messages"></span>` : ''}
+                      <button
+                        type="button"
+                        class="room-row-bookmark ${saved ? 'saved' : ''}"
+                        data-action="toggle-bookmark"
+                        data-room-id="${esc(r.id)}"
+                        title="${saved ? 'Remove bookmark' : 'Save room'}"
+                        aria-label="${saved ? `Remove ${esc(r.name)} from saved rooms` : `Save ${esc(r.name)}`}"
+                        aria-pressed="${saved ? 'true' : 'false'}"
+                      >
+                        ${ico(saved ? 'bookmarkFilled' : 'bookmark', 14)}
+                      </button>
+                    </div>
                   </div>
                   <div class="muted truncate" style="margin-top:4px;font-size:12px;">
                     ${esc(r.category === 'bangladesh' ? 'Campus Adda' : r.category)} ·
@@ -4328,7 +4637,7 @@
                     ${r.minAge >= 18 ? ` · <span class="text-coral" style="font-weight:600;">18+</span>` : ''}
                   </div>
                 </div>
-              </button>`;
+              </div>`;
           })
           .join('');
       }
@@ -4376,6 +4685,10 @@
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              ${(() => {
+                const saved = isRoomBookmarked(activeRoom.id);
+                return `<button type="button" id="btn-header-bookmark" data-action="toggle-bookmark" data-room-id="${esc(activeRoom.id)}" title="${saved ? 'Remove from saved rooms' : 'Save room to bookmarks'}" aria-pressed="${saved ? 'true' : 'false'}" class="btn-secondary btn-sm ${saved ? 'saved' : ''}" style="padding:7px 10px;${saved ? 'border-color:rgba(32,201,151,0.55);color:var(--emerald-text);' : ''}">${ico(saved ? 'bookmarkFilled' : 'bookmark', 15)}<span style="margin-left:4px;">${saved ? 'Saved' : 'Save'}</span></button>`;
+              })()}
               ${state.isMember ? `<button type="button" id="btn-toggle-audio-lounge" data-action="toggle-audio-lounge" title="Voice & Ambient Audio Lounge" class="btn-secondary btn-sm" style="padding:7px 10px;">${ico(state.voiceJoined ? 'mic' : 'headphones', 15)}<span id="header-voice-badge">${state.voicePeers.length > 0 ? ` Voice (${state.voicePeers.length})` : (state.ambientPlaying ? ' Playing' : ' Audio')}</span></button>` : ''}
               ${state.isMember ? `<button type="button" data-action="toggle-info-drawer" title="Room info & members" class="btn-secondary btn-sm" style="padding:8px;">${ico('info', 16)}</button>` : ''}
               <button type="button" data-action="nav-settings" title="Settings" class="btn-secondary btn-sm" style="padding:8px;">${ico('settings', 16)}</button>
@@ -5128,6 +5441,10 @@
         else if (act === 'dismiss-toast') dismissToast(btn.dataset.id);
         else if (act === 'toggle-online-list') { state.showOnlineList = !state.showOnlineList; updatePresenceUI(); }
         else if (act === 'open-room') navigateChat(btn.dataset.roomId);
+        else if (act === 'toggle-bookmark') {
+          e.stopPropagation();
+          await toggleRoomBookmark(btn.dataset.roomId);
+        }
         else if (act === 'join-first-room') navigateChat(state.rooms[0]?.id);
         else if (act === 'open-topic') navigateChat(undefined, btn.dataset.cat);
         else if (act === 'toggle-faq') {
@@ -5610,6 +5927,17 @@
         renderChrome();
         renderMainView(true);
       }
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+        if (target.closest('button, a, input, textarea, select')) return;
+        const roleBtn = target.closest('[role="button"][data-action]');
+        if (!roleBtn) return;
+        e.preventDefault();
+        roleBtn.click();
+      });
+
       window.addEventListener('popstate', handleRouteSync);
       window.addEventListener('hashchange', handleRouteSync);
       window.addEventListener('online', renderOfflineBanner);

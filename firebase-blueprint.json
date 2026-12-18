@@ -272,12 +272,27 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["roomId", "fromUid", "toUid", "type", "payload", "createdAt"]
+    },
+    "RoomBookmark": {
+      "title": "RoomBookmark",
+      "description": "User-saved favorite community room bookmark.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "roomId", "createdAt"]
     }
   },
   "firestore": {
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserAccount" },
       "description": "Private user account records, strictly isolated to owner or admin."
+    },
+    "/users/{uid}/bookmarks/{roomId}": {
+      "schema": { "$ref": "#/entities/RoomBookmark" },
+      "description": "User-scoped favorite community room bookmarks."
     },
     "/profiles/{uid}": {
       "schema": { "$ref": "#/entities/UserProfile" },

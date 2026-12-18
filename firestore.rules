@@ -313,6 +313,14 @@ service cloud.firestore {
         d.createdAt is timestamp;
     }
 
+    function isValidRoomBookmark(d) {
+      return d.keys().hasAll(['uid', 'roomId', 'createdAt']) &&
+        d.keys().hasOnly(['uid', 'roomId', 'createdAt']) &&
+        isValidId(d.uid) &&
+        isValidId(d.roomId) &&
+        d.createdAt is timestamp;
+    }
+
     // --- Collection Rules ---
 
     // 1. Private User Accounts (strictly owner or admin)
@@ -339,6 +347,23 @@ service cloud.firestore {
         )
       );
       allow delete: if isValidId(uid) && isAdmin();
+
+      // 1b. User Room Bookmarks (strictly owner or admin)
+      match /bookmarks/{roomId} {
+        allow get: if isValidId(uid) && isValidId(roomId) && (isOwner(uid) || isAdmin());
+        allow list: if isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow create: if isValidId(uid) && isValidId(roomId) &&
+          isVerified() && isOwner(uid) &&
+          isValidRoomBookmark(incoming()) &&
+          incoming().uid == uid &&
+          incoming().roomId == roomId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/chatRooms/$(roomId));
+        allow update: if false;
+        allow delete: if isValidId(uid) && isValidId(roomId) && (
+          (isVerified() && isOwner(uid)) || isAdmin()
+        );
+      }
     }
 
     // 2. Public User Profiles (respects isPublic privacy setting)
