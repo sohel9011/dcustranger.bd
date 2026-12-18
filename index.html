@@ -720,11 +720,22 @@
         max-width: 280px;
       }
 
+      .filter-input-wrap.dept-w { max-width: 225px; flex: 0 1 225px; min-width: 165px; }
       .filter-input-wrap.session-w { max-width: 190px; flex: 0 1 190px; min-width: 150px; }
 
       .filter-icon {
         position: absolute;
         left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--text-muted);
+        pointer-events: none;
+        display: flex;
+      }
+
+      .filter-select-arrow {
+        position: absolute;
+        right: 9px;
         top: 50%;
         transform: translateY(-50%);
         color: var(--text-muted);
@@ -744,17 +755,31 @@
 
       .filter-clear-x:hover { color: var(--coral); }
 
-      .filter-input {
+      .filter-input, .filter-select {
         width: 100%;
         border-radius: 10px;
         border: 1px solid var(--border);
         background: var(--input-bg);
+        color: var(--text);
         padding: 6px 26px 6px 30px;
         font-size: 12px;
         outline: none;
       }
 
-      .filter-input:focus { border-color: var(--emerald); }
+      .filter-select {
+        appearance: none;
+        -webkit-appearance: none;
+        padding-right: 28px;
+        cursor: pointer;
+        text-overflow: ellipsis;
+      }
+
+      .filter-select option, .filter-select optgroup {
+        background: var(--surface);
+        color: var(--text);
+      }
+
+      .filter-input:focus, .filter-select:focus { border-color: var(--emerald); }
 
       .chat-body { flex: 1; display: flex; min-height: 0; }
 
@@ -1195,6 +1220,84 @@
       .text-emerald { color: var(--emerald-text); }
       .text-coral { color: var(--coral); }
 
+      .audio-lounge-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px 14px;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--border);
+        background: linear-gradient(90deg, rgba(32, 201, 151, 0.08), rgba(255, 96, 122, 0.04));
+      }
+
+      .audio-lounge-bar.hidden { display: none; }
+
+      .audio-module {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .voice-peers-strip {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .voice-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border-radius: 9999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        padding: 3px 9px;
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text);
+        transition: border-color 0.2s, box-shadow 0.2s;
+      }
+
+      .voice-pill.speaking {
+        border-color: var(--emerald);
+        box-shadow: 0 0 0 2px rgba(32, 201, 151, 0.28);
+      }
+
+      .eq-bars {
+        display: inline-flex;
+        align-items: flex-end;
+        gap: 2px;
+        height: 14px;
+        padding: 0 2px;
+      }
+
+      .eq-bars span {
+        width: 2.5px;
+        border-radius: 2px;
+        background: var(--emerald);
+        height: 4px;
+        transition: height 0.2s;
+      }
+
+      .eq-bars.playing span:nth-child(1) { animation: eqBounce 0.75s ease-in-out infinite; }
+      .eq-bars.playing span:nth-child(2) { animation: eqBounce 0.55s ease-in-out 0.15s infinite; }
+      .eq-bars.playing span:nth-child(3) { animation: eqBounce 0.85s ease-in-out 0.3s infinite; }
+      .eq-bars.playing span:nth-child(4) { animation: eqBounce 0.65s ease-in-out 0.2s infinite; }
+
+      @keyframes eqBounce {
+        0%, 100% { height: 4px; }
+        50% { height: 13px; }
+      }
+
+      .ambient-range {
+        width: 72px;
+        accent-color: #20C997;
+        cursor: pointer;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         *, *::before, *::after {
           animation-duration: 0.01ms !important;
@@ -1216,6 +1319,7 @@
       <div id="toast-container"></div>
       <div id="offline-indicator"></div>
       <div id="modal-root"></div>
+      <div id="voice-remote-audio-rack" style="display:none;" aria-hidden="true"></div>
     </div>
     <script type="module">
       import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
@@ -1497,6 +1601,13 @@
           palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
           key: '<path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>',
           wifiOff: '<line x1="1" y1="1" x2="23" y2="23"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>',
+          mic: '<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+          micOff: '<line x1="1" y1="1" x2="23" y2="23"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"/><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+          headphones: '<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>',
+          play: '<polygon points="5 3 19 12 5 21 5 3"/>',
+          pause: '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+          volume: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+          phoneOff: '<path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91"/><line x1="23" y1="1" x2="1" y2="23"/>',
         }[name] || '';
         return `<svg class="${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
       }
@@ -1682,6 +1793,7 @@
         prevPresenceUid: null,
         rooms: [],
         roomsLoading: true,
+        publicProfileMap: {},
         siteSettings: { ...DEFAULT_SITE_SETTINGS },
         announcements: [],
         dismissedAnnIds: [],
@@ -1701,6 +1813,7 @@
         selectedRoomId: '',
         searchQuery: '',
         campusFilter: '',
+        departmentFilter: '',
         sessionFilter: '',
         showInfoDrawer: false,
         mobileShowRoomList: true,
@@ -1719,6 +1832,17 @@
         sending: false,
         lastSentAt: 0,
         prevMsgCount: 0,
+        // Campus Adda Audio & Live Voice Lounge
+        showAudioLounge: true,
+        ambientPlaying: false,
+        ambientTrack: 'rain_adda',
+        ambientVolume: 42,
+        voicePeers: [],
+        voiceJoined: false,
+        voiceMuted: false,
+        voiceSpeaking: false,
+        voiceBusy: false,
+        voiceRoomId: '',
         // Profile UI
         viewedProfile: null,
         profileLoading: false,
@@ -1809,6 +1933,7 @@
             username: state.userProfile.username,
             avatarUrl: state.userProfile.avatarUrl || '',
             campusName: state.userProfile.campusName || '',
+            subject: state.userProfile.subject || '',
             session: state.userProfile.session || '',
             isGuest: false,
             preferences: state.userAccount.preferences || {},
@@ -1820,10 +1945,20 @@
           username: 'hidden_guest',
           avatarUrl: '',
           campusName: state.guestSession.campusName || '',
+          subject: state.guestSession.subject || '',
           session: state.guestSession.session || '',
           isGuest: true,
           preferences: state.guestSession.preferences || {},
         };
+      }
+
+      function getDepartmentForUid(uid, fallbackRecord) {
+        const direct = (fallbackRecord?.senderSubject || fallbackRecord?.subject || '').trim();
+        if (direct) return direct;
+        if (uid && uid === state.firebaseUser?.uid && state.userProfile?.subject) return state.userProfile.subject.trim();
+        if (uid && uid === state.guestSession.uid && state.guestSession.subject) return state.guestSession.subject.trim();
+        if (uid && state.publicProfileMap[uid]?.subject) return state.publicProfileMap[uid].subject.trim();
+        return '';
       }
 
       function isAdmin() {
@@ -1893,11 +2028,24 @@
 
       let unsubUser = null, unsubProfile = null, unsubAdmin = null, unsubBlocks = null, unsubNotifs = null;
       let unsubMemberCheck = null, unsubMsgs = null, unsubMembers = null, unsubTyping = null;
+      let unsubVoicePeers = null, unsubVoiceSignals = null;
       let unsubAdminUsers = null, unsubAdminRooms = null, unsubAdminReports = null, unsubAdminAnns = null;
       let presenceHeartbeatTimer = null;
       let presenceListenerBound = false;
       let typingTimer = null;
       let usernameDebounce = null;
+
+      // Ambient Web Audio Engine + WebRTC Voice Lounge State
+      const AMBIENT_TRACKS = [
+        { id: 'rain_adda', label: 'Campus Rain & Chai Stall' },
+        { id: 'evening_breeze', label: 'Open-Field Evening Breeze' },
+        { id: 'lofi_chimes', label: 'Lo-Fi Campus Chimes' },
+        { id: 'library_focus', label: 'Library Quiet Focus' },
+      ];
+      let ambientCtx = null, ambientMasterGain = null, ambientNodes = [], ambientTimers = [];
+      let localVoiceStream = null, voiceMeterCtx = null, voiceMeterTimer = null;
+      const voicePeerConns = new Map();
+      const voicePendingIce = new Map();
 
       function stopAccountListeners() {
         [unsubUser, unsubProfile, unsubAdmin, unsubBlocks, unsubNotifs].forEach((fn) => fn && fn());
@@ -1943,7 +2091,10 @@
           document.addEventListener('visibilitychange', () => {
             writePresence(document.visibilityState === 'hidden' ? 'away' : 'online');
           });
-          const onUnload = () => writePresence('offline');
+          const onUnload = () => {
+            writePresence('offline');
+            if (state.voiceJoined) leaveVoiceLounge(true);
+          };
           window.addEventListener('pagehide', onUnload);
           window.addEventListener('beforeunload', onUnload);
         }
@@ -2098,10 +2249,31 @@
             if (state.view.name === 'chat') {
               refreshJoinedRoomReads();
               syncRoomMembershipListener();
+              updateFilterDatalistsDom();
               updateChatSidebarDom();
             }
           },
           () => { state.roomsLoading = false; }
+        );
+
+        onSnapshot(
+          query(collection(db, 'profiles'), where('isPublic', '==', true), limit(200)),
+          (snap) => {
+            const map = {};
+            snap.docs.forEach((d) => {
+              const data = d.data();
+              if (data && data.uid) map[data.uid] = data;
+            });
+            state.publicProfileMap = map;
+            if (state.view.name === 'chat') {
+              updateFilterDatalistsDom();
+              updateChatSidebarDom();
+              updateChatMessagesDom();
+              updateChatDrawerDom();
+              updateQuickFilterStatsDom();
+            }
+          },
+          () => {}
         );
 
         onAuthStateChanged(auth, (user) => {
@@ -3084,11 +3256,13 @@
       }
 
       function stopRoomSubListeners() {
-        [unsubMsgs, unsubMembers, unsubTyping].forEach((fn) => fn && fn());
-        unsubMsgs = unsubMembers = unsubTyping = null;
+        [unsubMsgs, unsubMembers, unsubTyping, unsubVoicePeers].forEach((fn) => fn && fn());
+        unsubMsgs = unsubMembers = unsubTyping = unsubVoicePeers = null;
+        if (state.voiceJoined) leaveVoiceLounge(true);
         state.messages = [];
         state.members = [];
         state.typingUsers = [];
+        state.voicePeers = [];
       }
 
       async function refreshJoinedRoomReads() {
@@ -3111,36 +3285,78 @@
         return state.rooms.find((r) => r.id === state.selectedRoomId) || null;
       }
 
+      function isDeptSortMode(val) {
+        return val === '__sort_dept_asc__' || val === '__sort_dept_desc__';
+      }
+
+      function compareDeptValues(aDept, bDept, dir) {
+        const a = (aDept || '').trim().toLowerCase();
+        const b = (bDept || '').trim().toLowerCase();
+        if (!a && !b) return 0;
+        if (!a) return 1;
+        if (!b) return -1;
+        return dir === 'desc' ? b.localeCompare(a) : a.localeCompare(b);
+      }
+
       function getFilteredMessages() {
         const blocked = getBlockedIds();
         const cf = state.campusFilter.trim().toLowerCase();
+        const rawDf = state.departmentFilter.trim();
+        const sortMode = isDeptSortMode(rawDf) ? rawDf : '';
+        const df = sortMode ? '' : rawDf.toLowerCase();
         const sf = state.sessionFilter.trim().toLowerCase();
-        return state.messages.filter((m) => {
+        const list = state.messages.filter((m) => {
           if (blocked.has(m.senderId)) return false;
           if (cf && !(m.senderCampus || '').toLowerCase().includes(cf) && !m.text.toLowerCase().includes(cf)) return false;
+          if (df) {
+            const dept = getDepartmentForUid(m.senderId, m).toLowerCase();
+            if (!dept.includes(df) && !m.text.toLowerCase().includes(df)) return false;
+          }
           if (sf && !(m.senderSession || '').toLowerCase().includes(sf) && !m.text.toLowerCase().includes(sf)) return false;
           return true;
         });
+        if (sortMode) {
+          const dir = sortMode === '__sort_dept_desc__' ? 'desc' : 'asc';
+          return list
+            .map((m, idx) => ({ m, idx, dept: getDepartmentForUid(m.senderId, m) }))
+            .sort((x, y) => compareDeptValues(x.dept, y.dept, dir) || (x.idx - y.idx))
+            .map((x) => x.m);
+        }
+        return list;
       }
 
       function getFilteredMembers() {
         const cf = state.campusFilter.trim().toLowerCase();
+        const rawDf = state.departmentFilter.trim();
+        const sortMode = isDeptSortMode(rawDf) ? rawDf : '';
+        const df = sortMode ? '' : rawDf.toLowerCase();
         const sf = state.sessionFilter.trim().toLowerCase();
-        if (!cf && !sf) return state.members;
-        return state.members.filter((m) => {
+        const list = state.members.filter((m) => {
           if (cf && !(m.campusName || '').toLowerCase().includes(cf)) return false;
+          if (df && !getDepartmentForUid(m.uid, m).toLowerCase().includes(df)) return false;
           if (sf && !(m.session || '').toLowerCase().includes(sf)) return false;
           return true;
         });
+        if (sortMode) {
+          const dir = sortMode === '__sort_dept_desc__' ? 'desc' : 'asc';
+          return [...list].sort((a, b) => {
+            const cmp = compareDeptValues(getDepartmentForUid(a.uid, a), getDepartmentForUid(b.uid, b), dir);
+            return cmp !== 0 ? cmp : String(a.displayName || '').localeCompare(String(b.displayName || ''));
+          });
+        }
+        return list;
       }
 
       function getFilteredRooms() {
         const q = state.searchQuery.trim().toLowerCase();
         const cf = state.campusFilter.trim().toLowerCase();
+        const rawDf = state.departmentFilter.trim();
+        const sortMode = isDeptSortMode(rawDf) ? rawDf : '';
+        const df = sortMode ? '' : rawDf.toLowerCase();
         const sf = state.sessionFilter.trim().toLowerCase();
         const visMsgs = getFilteredMessages();
         const filtMems = getFilteredMembers();
-        return state.rooms.filter((r) => {
+        const filtered = state.rooms.filter((r) => {
           if (state.chatCategory !== 'all' && r.category !== state.chatCategory) return false;
           if (
             q &&
@@ -3148,11 +3364,16 @@
             !r.description.toLowerCase().includes(q) &&
             !r.language.toLowerCase().includes(q) &&
             !(r.campusName || '').toLowerCase().includes(q) &&
+            !(r.subject || '').toLowerCase().includes(q) &&
             !(r.session || '').toLowerCase().includes(q)
           ) return false;
           const activeMatch = r.id === state.selectedRoomId && (visMsgs.length > 0 || filtMems.length > 0);
           if (cf) {
             const m = (r.campusName || '').toLowerCase().includes(cf) || r.name.toLowerCase().includes(cf) || r.description.toLowerCase().includes(cf) || activeMatch;
+            if (!m) return false;
+          }
+          if (df) {
+            const m = (r.subject || '').toLowerCase().includes(df) || r.name.toLowerCase().includes(df) || r.description.toLowerCase().includes(df) || activeMatch;
             if (!m) return false;
           }
           if (sf) {
@@ -3161,6 +3382,15 @@
           }
           return true;
         });
+        if (sortMode) {
+          const dir = sortMode === '__sort_dept_desc__' ? 'desc' : 'asc';
+          return [...filtered].sort((a, b) => {
+            const aDept = (a.subject || (a.id === state.selectedRoomId ? (filtMems.map((m) => getDepartmentForUid(m.uid, m)).find(Boolean) || '') : '') || a.name || '');
+            const bDept = (b.subject || (b.id === state.selectedRoomId ? (filtMems.map((m) => getDepartmentForUid(m.uid, m)).find(Boolean) || '') : '') || b.name || '');
+            return compareDeptValues(aDept, bDept, dir);
+          });
+        }
+        return filtered;
       }
 
       function syncRoomMembershipListener() {
@@ -3258,6 +3488,464 @@
             updateChatTypingDom();
           }
         );
+
+        unsubVoicePeers = onSnapshot(
+          query(collection(db, 'chatRooms', roomId, 'voicePeers'), where('roomId', '==', roomId), limit(50)),
+          (snap) => {
+            const now = Date.now();
+            state.voicePeers = snap.docs
+              .map((d) => d.data())
+              .filter((vp) => !vp.updatedAt || now - vp.updatedAt.toMillis() < 120_000);
+            if (state.voiceJoined && state.voiceRoomId === roomId) {
+              syncVoiceMesh();
+            }
+            updateAudioLoungeDom();
+          },
+          () => {}
+        );
+      }
+
+      // --- Procedural Web Audio Ambient Soundscape Engine ---
+      function stopAmbientEngine(keepFlag = false) {
+        ambientTimers.forEach((id) => { clearInterval(id); clearTimeout(id); });
+        ambientTimers = [];
+        ambientNodes.forEach((n) => {
+          try { if (typeof n.stop === 'function') n.stop(); } catch {}
+          try { n.disconnect(); } catch {}
+        });
+        ambientNodes = [];
+        if (!keepFlag) state.ambientPlaying = false;
+        updateAudioLoungeDom();
+      }
+
+      function syncAmbientVolume() {
+        if (ambientMasterGain && ambientCtx) {
+          const v = Math.max(0, Math.min(1, (state.ambientVolume || 0) / 100)) * 0.35;
+          ambientMasterGain.gain.setTargetAtTime(v, ambientCtx.currentTime, 0.08);
+        }
+      }
+
+      function createNoiseBuffer(ctx, color = 'brown', seconds = 3) {
+        const len = Math.floor(ctx.sampleRate * seconds);
+        const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buf.getChannelData(ch);
+          let last = 0, b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < len; i++) {
+            const white = Math.random() * 2 - 1;
+            if (color === 'brown') {
+              last = (last + 0.02 * white) / 1.02;
+              data[i] = Math.max(-1, Math.min(1, last * 3.4));
+            } else {
+              b0 = 0.99765 * b0 + white * 0.099046;
+              b1 = 0.963 * b1 + white * 0.2965164;
+              b2 = 0.57 * b2 + white * 1.0526913;
+              data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.1848) * 0.12));
+            }
+          }
+          // Smooth loop crossfade at edges
+          const fade = Math.min(400, Math.floor(len * 0.05));
+          for (let i = 0; i < fade; i++) {
+            const k = i / fade;
+            data[i] *= k;
+            data[len - 1 - i] *= k;
+          }
+        }
+        return buf;
+      }
+
+      function startAmbientEngine(trackId) {
+        stopAmbientEngine(true);
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) { pushToast('Web Audio is not supported in this browser.', 'error'); return; }
+          if (!ambientCtx) ambientCtx = new Ctx();
+          if (ambientCtx.state === 'suspended') ambientCtx.resume().catch(() => {});
+          ambientMasterGain = ambientCtx.createGain();
+          ambientMasterGain.gain.value = Math.max(0, Math.min(1, (state.ambientVolume || 42) / 100)) * 0.35;
+          ambientMasterGain.connect(ambientCtx.destination);
+
+          const track = trackId || state.ambientTrack || 'rain_adda';
+          if (track === 'rain_adda') {
+            const src = ambientCtx.createBufferSource();
+            src.buffer = createNoiseBuffer(ambientCtx, 'pink', 3);
+            src.loop = true;
+            const lp = ambientCtx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 1250;
+            const g = ambientCtx.createGain(); g.gain.value = 0.65;
+            src.connect(lp); lp.connect(g); g.connect(ambientMasterGain);
+            src.start();
+            ambientNodes.push(src, lp, g);
+            // Warm chai-stall drone + subtle droplets
+            [110, 164.81].forEach((freq) => {
+              const osc = ambientCtx.createOscillator();
+              const og = ambientCtx.createGain();
+              osc.type = 'sine'; osc.frequency.value = freq;
+              og.gain.value = 0.045;
+              osc.connect(og); og.connect(ambientMasterGain);
+              osc.start();
+              ambientNodes.push(osc, og);
+            });
+            const dropId = setInterval(() => {
+              if (!ambientCtx || !state.ambientPlaying) return;
+              const o = ambientCtx.createOscillator();
+              const g2 = ambientCtx.createGain();
+              const now = ambientCtx.currentTime;
+              o.type = 'sine';
+              o.frequency.setValueAtTime(620 + Math.random() * 580, now);
+              g2.gain.setValueAtTime(0.0001, now);
+              g2.gain.exponentialRampToValueAtTime(0.035, now + 0.015);
+              g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+              o.connect(g2); g2.connect(ambientMasterGain);
+              o.start(now); o.stop(now + 0.3);
+            }, 950);
+            ambientTimers.push(dropId);
+          } else if (track === 'evening_breeze') {
+            const src = ambientCtx.createBufferSource();
+            src.buffer = createNoiseBuffer(ambientCtx, 'brown', 4);
+            src.loop = true;
+            const bp = ambientCtx.createBiquadFilter();
+            bp.type = 'bandpass'; bp.frequency.value = 380; bp.Q.value = 1.4;
+            const lfo = ambientCtx.createOscillator();
+            const lfoGain = ambientCtx.createGain();
+            lfo.frequency.value = 0.14; lfoGain.gain.value = 190;
+            lfo.connect(lfoGain); lfoGain.connect(bp.frequency);
+            const g = ambientCtx.createGain(); g.gain.value = 0.72;
+            src.connect(bp); bp.connect(g); g.connect(ambientMasterGain);
+            src.start(); lfo.start();
+            ambientNodes.push(src, bp, lfo, lfoGain, g);
+            [146.83, 220].forEach((freq) => {
+              const osc = ambientCtx.createOscillator();
+              const og = ambientCtx.createGain();
+              osc.type = 'triangle'; osc.frequency.value = freq; og.gain.value = 0.03;
+              osc.connect(og); og.connect(ambientMasterGain);
+              osc.start();
+              ambientNodes.push(osc, og);
+            });
+          } else if (track === 'lofi_chimes') {
+            const src = ambientCtx.createBufferSource();
+            src.buffer = createNoiseBuffer(ambientCtx, 'brown', 3);
+            src.loop = true;
+            const lp = ambientCtx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 520;
+            const g = ambientCtx.createGain(); g.gain.value = 0.25;
+            src.connect(lp); lp.connect(g); g.connect(ambientMasterGain);
+            src.start();
+            ambientNodes.push(src, lp, g);
+
+            const chords = [
+              [174.61, 220, 261.63, 329.63], // Fmaj7
+              [164.81, 196, 246.94, 293.66], // Em7
+              [146.83, 174.61, 220, 261.63], // Dm7
+              [130.81, 164.81, 196, 246.94], // Cmaj7
+            ];
+            let step = 0;
+            const playChord = () => {
+              if (!ambientCtx || !state.ambientPlaying) return;
+              const notes = chords[step % chords.length];
+              step++;
+              const now = ambientCtx.currentTime;
+              notes.forEach((f, idx) => {
+                const o = ambientCtx.createOscillator();
+                const ng = ambientCtx.createGain();
+                const filt = ambientCtx.createBiquadFilter();
+                filt.type = 'lowpass'; filt.frequency.value = 900;
+                o.type = 'triangle'; o.frequency.value = f;
+                const t0 = now + idx * 0.05;
+                ng.gain.setValueAtTime(0.0001, t0);
+                ng.gain.linearRampToValueAtTime(0.055, t0 + 0.14);
+                ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.5);
+                o.connect(filt); filt.connect(ng); ng.connect(ambientMasterGain);
+                o.start(t0); o.stop(t0 + 2.6);
+              });
+            };
+            state.ambientPlaying = true;
+            playChord();
+            ambientTimers.push(setInterval(playChord, 2600));
+          } else {
+            const src = ambientCtx.createBufferSource();
+            src.buffer = createNoiseBuffer(ambientCtx, 'brown', 3);
+            src.loop = true;
+            const lp = ambientCtx.createBiquadFilter();
+            lp.type = 'lowpass'; lp.frequency.value = 390;
+            const g = ambientCtx.createGain(); g.gain.value = 0.78;
+            src.connect(lp); lp.connect(g); g.connect(ambientMasterGain);
+            src.start();
+            ambientNodes.push(src, lp, g);
+          }
+          state.ambientPlaying = true;
+          updateAudioLoungeDom();
+        } catch (err) {
+          state.ambientPlaying = false;
+          pushToast(err?.message || 'Could not start ambient audio.', 'error');
+          updateAudioLoungeDom();
+        }
+      }
+
+      function toggleAmbientAudio() {
+        if (state.ambientPlaying) stopAmbientEngine(false);
+        else startAmbientEngine(state.ambientTrack);
+      }
+
+      // --- Real-Time WebRTC Live Voice Lounge ---
+      function cleanupPeerConnection(peerUid) {
+        const pc = voicePeerConns.get(peerUid);
+        if (pc) {
+          try { pc.close(); } catch {}
+          voicePeerConns.delete(peerUid);
+        }
+        voicePendingIce.delete(peerUid);
+        const rack = document.getElementById('voice-remote-audio-rack');
+        const audioEl = rack?.querySelector(`audio[data-peer-uid="${CSS.escape(peerUid)}"]`);
+        if (audioEl) {
+          audioEl.srcObject = null;
+          audioEl.remove();
+        }
+      }
+
+      function attachRemoteAudioStream(peerUid, stream) {
+        const rack = document.getElementById('voice-remote-audio-rack');
+        if (!rack) return;
+        let audioEl = rack.querySelector(`audio[data-peer-uid="${CSS.escape(peerUid)}"]`);
+        if (!audioEl) {
+          audioEl = document.createElement('audio');
+          audioEl.autoplay = true;
+          audioEl.playsInline = true;
+          audioEl.dataset.peerUid = peerUid;
+          rack.appendChild(audioEl);
+        }
+        if (audioEl.srcObject !== stream) {
+          audioEl.srcObject = stream;
+          audioEl.play().catch(() => {});
+        }
+      }
+
+      async function sendVoiceSignal(roomId, toUid, type, payloadObj) {
+        const p = getActiveParticipant();
+        const sigRef = doc(collection(db, 'chatRooms', roomId, 'voiceSignals'));
+        await setDoc(sigRef, {
+          roomId,
+          fromUid: p.uid,
+          toUid,
+          type,
+          payload: JSON.stringify(payloadObj).slice(0, 15900),
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      function createVoicePeerConnection(roomId, otherUid) {
+        if (voicePeerConns.has(otherUid)) return voicePeerConns.get(otherUid);
+        const pc = new RTCPeerConnection({
+          iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }],
+        });
+        if (localVoiceStream) {
+          localVoiceStream.getTracks().forEach((tr) => pc.addTrack(tr, localVoiceStream));
+        }
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate && state.voiceJoined && state.voiceRoomId === roomId) {
+            sendVoiceSignal(roomId, otherUid, 'ice', ev.candidate.toJSON()).catch(() => {});
+          }
+        };
+        pc.ontrack = (ev) => {
+          const stream = ev.streams?.[0] || new MediaStream([ev.track]);
+          attachRemoteAudioStream(otherUid, stream);
+        };
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+            cleanupPeerConnection(otherUid);
+          }
+        };
+        voicePeerConns.set(otherUid, pc);
+        return pc;
+      }
+
+      async function syncVoiceMesh() {
+        if (!state.voiceJoined || !state.voiceRoomId) return;
+        const p = getActiveParticipant();
+        const roomId = state.voiceRoomId;
+        const activeOtherUids = new Set(state.voicePeers.map((vp) => vp.uid).filter((id) => id && id !== p.uid));
+        for (const existingUid of Array.from(voicePeerConns.keys())) {
+          if (!activeOtherUids.has(existingUid)) cleanupPeerConnection(existingUid);
+        }
+        for (const otherUid of activeOtherUids) {
+          if (!voicePeerConns.has(otherUid) && p.uid < otherUid) {
+            try {
+              const pc = createVoicePeerConnection(roomId, otherUid);
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              await sendVoiceSignal(roomId, otherUid, 'offer', pc.localDescription);
+            } catch {}
+          }
+        }
+      }
+
+      async function handleIncomingVoiceSignal(roomId, sigDoc) {
+        const sig = sigDoc.data();
+        const p = getActiveParticipant();
+        if (!sig || sig.toUid !== p.uid || !state.voiceJoined || state.voiceRoomId !== roomId) return;
+        try {
+          const data = JSON.parse(sig.payload);
+          const fromUid = sig.fromUid;
+          if (sig.type === 'offer') {
+            const pc = createVoicePeerConnection(roomId, fromUid);
+            await pc.setRemoteDescription(new RTCSessionDescription(data));
+            const queued = voicePendingIce.get(fromUid) || [];
+            voicePendingIce.delete(fromUid);
+            for (const c of queued) { await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {}); }
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await sendVoiceSignal(roomId, fromUid, 'answer', pc.localDescription);
+          } else if (sig.type === 'answer') {
+            const pc = voicePeerConns.get(fromUid);
+            if (pc && !pc.currentRemoteDescription) {
+              await pc.setRemoteDescription(new RTCSessionDescription(data));
+              const queued = voicePendingIce.get(fromUid) || [];
+              voicePendingIce.delete(fromUid);
+              for (const c of queued) { await pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {}); }
+            }
+          } else if (sig.type === 'ice') {
+            const pc = voicePeerConns.get(fromUid);
+            if (pc && pc.remoteDescription) {
+              await pc.addIceCandidate(new RTCIceCandidate(data)).catch(() => {});
+            } else {
+              const arr = voicePendingIce.get(fromUid) || [];
+              arr.push(data);
+              voicePendingIce.set(fromUid, arr);
+            }
+          }
+        } catch {}
+        deleteDoc(sigDoc.ref).catch(() => {});
+      }
+
+      async function joinVoiceLounge() {
+        const activeRoom = getActiveRoom();
+        if (!activeRoom || !state.isMember || state.voiceJoined || state.voiceBusy) return;
+        if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+          pushToast('Live voice chat is not supported in this browser. Ambient Audio works right beside it!', 'error');
+          return;
+        }
+        state.voiceBusy = true;
+        updateAudioLoungeDom();
+        try {
+          localVoiceStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          });
+          const p = getActiveParticipant();
+          const roomId = activeRoom.id;
+          state.voiceRoomId = roomId;
+          state.voiceJoined = true;
+          state.voiceMuted = false;
+          state.voiceSpeaking = false;
+
+          await setDoc(doc(db, 'chatRooms', roomId, 'voicePeers', p.uid), {
+            uid: p.uid,
+            roomId,
+            displayName: p.displayName,
+            username: p.username,
+            avatarUrl: (p.avatarUrl || '').slice(0, 300000),
+            isMuted: false,
+            isSpeaking: false,
+            joinedAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+
+          if (unsubVoiceSignals) { unsubVoiceSignals(); unsubVoiceSignals = null; }
+          unsubVoiceSignals = onSnapshot(
+            query(collection(db, 'chatRooms', roomId, 'voiceSignals'), where('toUid', '==', p.uid), limit(50)),
+            (snap) => {
+              snap.docChanges().forEach((chg) => {
+                if (chg.type === 'added') handleIncomingVoiceSignal(roomId, chg.doc);
+              });
+            },
+            () => {}
+          );
+
+          // Lightweight speaking indicator meter
+          try {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (Ctx) {
+              voiceMeterCtx = new Ctx();
+              const src = voiceMeterCtx.createMediaStreamSource(localVoiceStream);
+              const analyser = voiceMeterCtx.createAnalyser();
+              analyser.fftSize = 256;
+              src.connect(analyser);
+              const buf = new Uint8Array(analyser.frequencyBinCount);
+              voiceMeterTimer = setInterval(() => {
+                if (!state.voiceJoined || state.voiceRoomId !== roomId) return;
+                if (state.voiceMuted) {
+                  if (state.voiceSpeaking) {
+                    state.voiceSpeaking = false;
+                    updateDoc(doc(db, 'chatRooms', roomId, 'voicePeers', p.uid), { isSpeaking: false, updatedAt: serverTimestamp() }).catch(() => {});
+                  }
+                  return;
+                }
+                analyser.getByteTimeDomainData(buf);
+                let sum = 0;
+                for (let i = 0; i < buf.length; i++) {
+                  const v = (buf[i] - 128) / 128;
+                  sum += v * v;
+                }
+                const rms = Math.sqrt(sum / buf.length);
+                const speaking = rms > 0.032;
+                if (speaking !== state.voiceSpeaking) {
+                  state.voiceSpeaking = speaking;
+                  updateDoc(doc(db, 'chatRooms', roomId, 'voicePeers', p.uid), { isSpeaking: speaking, updatedAt: serverTimestamp() }).catch(() => {});
+                }
+              }, 260);
+            }
+          } catch {}
+
+          await syncVoiceMesh();
+          pushToast(`Joined live voice lounge in ${activeRoom.name}.`, 'success');
+        } catch (err) {
+          if (localVoiceStream) { localVoiceStream.getTracks().forEach((t) => t.stop()); localVoiceStream = null; }
+          state.voiceJoined = false;
+          state.voiceRoomId = '';
+          pushToast(err?.name === 'NotAllowedError' ? 'Microphone access denied. Ambient Audio is still available!' : (err?.message || 'Could not start microphone.'), 'error');
+        } finally {
+          state.voiceBusy = false;
+          updateAudioLoungeDom();
+          updateChatHeaderMetaDom();
+        }
+      }
+
+      async function leaveVoiceLounge(silent = false) {
+        const roomId = state.voiceRoomId;
+        const p = getActiveParticipant();
+        state.voiceJoined = false;
+        state.voiceMuted = false;
+        state.voiceSpeaking = false;
+        state.voiceRoomId = '';
+        if (unsubVoiceSignals) { unsubVoiceSignals(); unsubVoiceSignals = null; }
+        if (voiceMeterTimer) { clearInterval(voiceMeterTimer); voiceMeterTimer = null; }
+        if (voiceMeterCtx) { voiceMeterCtx.close().catch(() => {}); voiceMeterCtx = null; }
+        if (localVoiceStream) {
+          localVoiceStream.getTracks().forEach((t) => t.stop());
+          localVoiceStream = null;
+        }
+        for (const uid of Array.from(voicePeerConns.keys())) cleanupPeerConnection(uid);
+        if (roomId) {
+          deleteDoc(doc(db, 'chatRooms', roomId, 'voicePeers', p.uid)).catch(() => {});
+        }
+        if (!silent) pushToast('Left the live voice lounge.', 'info');
+        updateAudioLoungeDom();
+        updateChatHeaderMetaDom();
+      }
+
+      async function toggleVoiceMute() {
+        if (!state.voiceJoined || !localVoiceStream) return;
+        const next = !state.voiceMuted;
+        state.voiceMuted = next;
+        localVoiceStream.getAudioTracks().forEach((tr) => { tr.enabled = !next; });
+        const p = getActiveParticipant();
+        if (state.voiceRoomId) {
+          updateDoc(doc(db, 'chatRooms', state.voiceRoomId, 'voicePeers', p.uid), {
+            isMuted: next,
+            isSpeaking: next ? false : state.voiceSpeaking,
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
+        }
+        updateAudioLoungeDom();
       }
 
       function setTypingState(isTyping) {
@@ -3424,6 +4112,17 @@
                   <button type="button" id="clear-campus-x" class="filter-clear-x ${state.campusFilter ? '' : 'hidden'}" data-action="clear-campus-filter" aria-label="Clear campus filter">${ico('x', 13)}</button>
                   <datalist id="chat-campus-options"></datalist>
                 </div>
+                <div class="filter-input-wrap dept-w">
+                  <span class="filter-icon">${ico('book', 14)}</span>
+                  <select id="filter-department" class="filter-select" aria-label="Filter or sort by department">
+                    <option value="">All Departments</option>
+                    <optgroup label="Instant Sort">
+                      <option value="__sort_dept_asc__" ${state.departmentFilter === '__sort_dept_asc__' ? 'selected' : ''}>Sort: Dept (A → Z)</option>
+                      <option value="__sort_dept_desc__" ${state.departmentFilter === '__sort_dept_desc__' ? 'selected' : ''}>Sort: Dept (Z → A)</option>
+                    </optgroup>
+                  </select>
+                  <span class="filter-select-arrow">${ico('chevronDown', 13)}</span>
+                </div>
                 <div class="filter-input-wrap session-w">
                   <span class="filter-icon">${ico('session', 14)}</span>
                   <input id="filter-session" type="text" list="chat-session-options" value="${esc(state.sessionFilter)}" placeholder="Session (e.g. 2022-23)" class="filter-input" />
@@ -3462,20 +4161,67 @@
 
       function updateFilterDatalistsDom() {
         const p = getActiveParticipant();
-        const cSet = new Set(), sSet = new Set();
+        const cSet = new Set(), sSet = new Set(), dMap = new Map();
+        const addDept = (val) => {
+          const clean = String(val || '').trim();
+          if (!clean || isDeptSortMode(clean)) return;
+          const k = clean.toLowerCase();
+          if (!dMap.has(k)) dMap.set(k, clean);
+        };
         if (p.campusName?.trim()) cSet.add(p.campusName.trim());
         if (p.session?.trim()) sSet.add(p.session.trim());
-        state.rooms.forEach((r) => { if (r.campusName?.trim()) cSet.add(r.campusName.trim()); if (r.session?.trim()) sSet.add(r.session.trim()); });
-        state.members.forEach((m) => { if (m.campusName?.trim()) cSet.add(m.campusName.trim()); if (m.session?.trim()) sSet.add(m.session.trim()); });
-        state.messages.forEach((m) => { if (m.senderCampus?.trim()) cSet.add(m.senderCampus.trim()); if (m.senderSession?.trim()) sSet.add(m.senderSession.trim()); });
+        addDept(p.subject);
+        Object.values(state.publicProfileMap || {}).forEach((prof) => {
+          if (prof?.campusName?.trim()) cSet.add(prof.campusName.trim());
+          if (prof?.session?.trim()) sSet.add(prof.session.trim());
+          addDept(prof?.subject);
+        });
+        state.rooms.forEach((r) => {
+          if (r.campusName?.trim()) cSet.add(r.campusName.trim());
+          if (r.session?.trim()) sSet.add(r.session.trim());
+          addDept(r.subject);
+        });
+        state.members.forEach((m) => {
+          if (m.campusName?.trim()) cSet.add(m.campusName.trim());
+          if (m.session?.trim()) sSet.add(m.session.trim());
+          addDept(getDepartmentForUid(m.uid, m));
+        });
+        state.messages.forEach((m) => {
+          if (m.senderCampus?.trim()) cSet.add(m.senderCampus.trim());
+          if (m.senderSession?.trim()) sSet.add(m.senderSession.trim());
+          addDept(getDepartmentForUid(m.senderId, m));
+        });
+        addDept(state.departmentFilter);
         const cList = document.getElementById('chat-campus-options');
         const sList = document.getElementById('chat-session-options');
         if (cList) cList.innerHTML = Array.from(cSet).sort().map((c) => `<option value="${esc(c)}"></option>`).join('');
         if (sList) sList.innerHTML = Array.from(sSet).sort((a, b) => b.localeCompare(a)).map((s) => `<option value="${esc(s)}"></option>`).join('');
+        const dSel = document.getElementById('filter-department');
+        if (dSel) {
+          const depts = Array.from(dMap.values()).sort((a, b) => a.localeCompare(b));
+          const optsHtml = `
+            <option value="">All Departments</option>
+            <optgroup label="Instant Sort">
+              <option value="__sort_dept_asc__">Sort: Dept (A → Z)</option>
+              <option value="__sort_dept_desc__">Sort: Dept (Z → A)</option>
+            </optgroup>
+            ${depts.length > 0 ? `
+              <optgroup label="Filter by Department">
+                ${depts.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+              </optgroup>` : `
+              <optgroup label="Departments">
+                <option value="" disabled>Add department in Profile to list here</option>
+              </optgroup>`}`;
+          if (dSel.dataset.lastOpts !== optsHtml) {
+            dSel.innerHTML = optsHtml;
+            dSel.dataset.lastOpts = optsHtml;
+          }
+          dSel.value = state.departmentFilter || '';
+        }
       }
 
       function updateQuickFilterStatsDom() {
-        const hasF = Boolean(state.campusFilter.trim() || state.sessionFilter.trim());
+        const hasF = Boolean(state.campusFilter.trim() || state.departmentFilter.trim() || state.sessionFilter.trim());
         const cx = document.getElementById('clear-campus-x');
         const sx = document.getElementById('clear-session-x');
         if (cx) cx.classList.toggle('hidden', !state.campusFilter);
@@ -3484,8 +4230,9 @@
         if (statsEl) {
           const fRooms = getFilteredRooms();
           const vMsgs = getFilteredMessages();
+          const sortTag = state.departmentFilter === '__sort_dept_asc__' ? 'Dept A→Z · ' : state.departmentFilter === '__sort_dept_desc__' ? 'Dept Z→A · ' : '';
           statsEl.innerHTML = hasF ? `
-            <span class="font-mono-nums muted">${fRooms.length} ${fRooms.length === 1 ? 'room' : 'rooms'}${state.isMember ? ` · ${vMsgs.length} msgs` : ''}</span>
+            <span class="font-mono-nums muted">${sortTag}${fRooms.length} ${fRooms.length === 1 ? 'room' : 'rooms'}${state.isMember ? ` · ${vMsgs.length} msgs` : ''}</span>
             <button type="button" data-action="clear-all-filters" class="btn-danger" style="padding:4px 10px;font-size:11px;">Clear</button>` : '';
         }
         const myBtn = document.getElementById('btn-my-campus-filter');
@@ -3523,11 +4270,11 @@
           return;
         }
         if (filtered.length === 0) {
-          const hasF = Boolean(state.campusFilter.trim() || state.sessionFilter.trim());
+          const hasF = Boolean(state.campusFilter.trim() || state.departmentFilter.trim() || state.sessionFilter.trim());
           listEl.innerHTML = `
             <div class="muted" style="padding:24px;text-align:center;font-size:14px;">
               <div>No matching rooms found.</div>
-              ${hasF ? `<button type="button" data-action="clear-all-filters" class="btn-secondary btn-sm" style="margin-top:12px;">Clear Campus / Session Filter</button>` : ''}
+              ${hasF ? `<button type="button" data-action="clear-all-filters" class="btn-secondary btn-sm" style="margin-top:12px;">Clear Quick Filters</button>` : ''}
             </div>`;
           return;
         }
@@ -3601,6 +4348,7 @@
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              ${state.isMember ? `<button type="button" id="btn-toggle-audio-lounge" data-action="toggle-audio-lounge" title="Voice & Ambient Audio Lounge" class="btn-secondary btn-sm" style="padding:7px 10px;">${ico(state.voiceJoined ? 'mic' : 'headphones', 15)}<span id="header-voice-badge">${state.voicePeers.length > 0 ? ` Voice (${state.voicePeers.length})` : (state.ambientPlaying ? ' Playing' : ' Audio')}</span></button>` : ''}
               ${state.isMember ? `<button type="button" data-action="toggle-info-drawer" title="Room info & members" class="btn-secondary btn-sm" style="padding:8px;">${ico('info', 16)}</button>` : ''}
               <button type="button" data-action="nav-settings" title="Settings" class="btn-secondary btn-sm" style="padding:8px;">${ico('settings', 16)}</button>
               ${state.isMember ? `<button type="button" data-action="leave-room" class="btn-danger" ${state.joiningOrLeaving ? 'disabled' : ''}>${ico('logout', 14)}<span>Leave Room</span></button>` : ''}
@@ -3648,6 +4396,7 @@
 
         main.innerHTML = `
           ${headerHtml}
+          <div id="chat-audio-lounge" class="audio-lounge-bar ${state.showAudioLounge ? '' : 'hidden'}"></div>
           <div style="flex:1;display:flex;min-height:0;">
             <div style="flex:1;display:flex;flex-direction:column;min-width:0;">
               <div id="chat-messages-stream" class="messages-scroll"></div>
@@ -3664,10 +4413,69 @@
             <aside id="chat-members-drawer" class="info-drawer ${state.showInfoDrawer ? 'open' : ''}"></aside>
           </div>`;
 
+        updateAudioLoungeDom();
         updateChatHeaderMetaDom();
         updateChatMessagesDom();
         updateChatTypingDom();
         updateChatDrawerDom();
+      }
+
+      function updateAudioLoungeDom() {
+        const badge = document.getElementById('header-voice-badge');
+        if (badge) {
+          badge.textContent = state.voicePeers.length > 0 ? ` Voice (${state.voicePeers.length})` : (state.ambientPlaying ? ' Playing' : ' Audio');
+        }
+        const bar = document.getElementById('chat-audio-lounge');
+        if (!bar) return;
+        bar.classList.toggle('hidden', !state.showAudioLounge);
+        if (!state.showAudioLounge) return;
+        const p = getActiveParticipant();
+        const activeRoom = getActiveRoom();
+        const isCampusAdda = activeRoom && (activeRoom.category === 'bangladesh' || /campus|adda/i.test(`${activeRoom.name} ${activeRoom.slug}`));
+
+        bar.innerHTML = `
+          <div class="audio-module">
+            <span class="text-emerald" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;">
+              ${ico('mic', 14)}<span>${isCampusAdda ? 'Adda Voice' : 'Live Voice'}</span>
+            </span>
+            ${!state.voiceJoined ? `
+              <button type="button" data-action="join-voice" class="btn-primary btn-sm" style="padding:5px 11px;font-size:11px;" ${state.voiceBusy ? 'disabled' : ''}>
+                ${ico('mic', 13)}<span>${state.voiceBusy ? 'Connecting...' : 'Join Voice'}</span>
+              </button>` : `
+              <button type="button" data-action="toggle-voice-mute" class="btn-secondary btn-sm" style="padding:5px 10px;font-size:11px;border-color:${state.voiceMuted ? 'rgba(255,96,122,0.45)' : 'rgba(32,201,151,0.45)'};color:${state.voiceMuted ? 'var(--coral)' : 'var(--emerald-text)'};">
+                ${ico(state.voiceMuted ? 'micOff' : 'mic', 13)}<span>${state.voiceMuted ? 'Unmute' : 'Mute'}</span>
+              </button>
+              <button type="button" data-action="leave-voice" class="btn-danger" style="padding:5px 10px;font-size:11px;">
+                ${ico('phoneOff', 13)}<span>Leave</span>
+              </button>`}
+            <div class="voice-peers-strip">
+              ${state.voicePeers.length === 0 ? `<span class="muted" style="font-size:11px;">No one on mic yet</span>` : state.voicePeers.map((vp) => `
+                <span class="voice-pill ${vp.isSpeaking && !vp.isMuted ? 'speaking' : ''}" title="${esc(vp.displayName)}${vp.isMuted ? ' (Muted)' : ''}">
+                  <span style="color:${vp.isMuted ? 'var(--coral)' : 'var(--emerald-text)'};display:inline-flex;">${ico(vp.isMuted ? 'micOff' : 'mic', 11)}</span>
+                  <span>${esc(vp.uid === p.uid ? `${vp.displayName} (You)` : vp.displayName)}</span>
+                </span>`).join('')}
+            </div>
+          </div>
+
+          <div class="audio-module">
+            <span class="text-emerald" style="display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;">
+              ${ico('headphones', 14)}<span>Ambient</span>
+            </span>
+            <button type="button" data-action="toggle-ambient" class="btn-secondary btn-sm" style="padding:5px 10px;font-size:11px;">
+              ${ico(state.ambientPlaying ? 'pause' : 'play', 12)}
+              <span>${state.ambientPlaying ? 'Pause' : 'Play'}</span>
+            </button>
+            <div class="eq-bars ${state.ambientPlaying ? 'playing' : ''}" aria-hidden="true">
+              <span></span><span></span><span></span><span></span>
+            </div>
+            <select id="ambient-track-select" class="filter-select" style="width:auto;max-width:185px;padding:4px 26px 4px 10px;font-size:11px;" aria-label="Ambient soundscape">
+              ${AMBIENT_TRACKS.map((t) => `<option value="${t.id}" ${state.ambientTrack === t.id ? 'selected' : ''}>${esc(t.label)}</option>`).join('')}
+            </select>
+            <span class="muted" style="display:inline-flex;align-items:center;gap:4px;">
+              ${ico('volume', 13)}
+              <input id="ambient-volume-range" type="range" min="0" max="100" value="${state.ambientVolume}" class="ambient-range" aria-label="Ambient volume" />
+            </span>
+          </div>`;
       }
 
       function updateChatMessagesDom() {
@@ -3676,13 +4484,13 @@
         const p = getActiveParticipant();
         const onlineSet = new Set(getOnlineUsers().map((u) => u.uid));
         const vis = getFilteredMessages();
-        const hasF = Boolean(state.campusFilter.trim() || state.sessionFilter.trim());
+        const hasF = Boolean(state.campusFilter.trim() || (state.departmentFilter.trim() && !isDeptSortMode(state.departmentFilter.trim())) || state.sessionFilter.trim());
 
         if (vis.length === 0) {
           stream.innerHTML = `
             <div style="margin:auto;text-align:center;padding:48px 16px;">
               <span class="text-emerald">${ico('chat', 32)}</span>
-              <p style="margin-top:12px;font-size:14px;font-weight:600;">${hasF && state.messages.length > 0 ? 'No discussions match this campus or session' : 'No messages yet'}</p>
+              <p style="margin-top:12px;font-size:14px;font-weight:600;">${hasF && state.messages.length > 0 ? 'No discussions match this campus, department, or session' : 'No messages yet'}</p>
               <p class="muted" style="margin-top:4px;font-size:12px;">${hasF && state.messages.length > 0 ? 'Clear or adjust the quick-filter bar above to see all room messages.' : 'Start the conversation with a warm hello!'}</p>
               ${hasF && state.messages.length > 0 ? `<button type="button" data-action="clear-all-filters" class="btn-secondary btn-sm" style="margin-top:14px;">Show All Discussions</button>` : ''}
             </div>`;
@@ -3694,7 +4502,8 @@
             const isMine = msg.senderId === p.uid;
             const isEd = state.editingMessageId === msg.id;
             const isGuestSender = String(msg.senderId).startsWith('guest_') || msg.senderUsername === 'hidden_guest';
-            const academic = [msg.senderCampus, msg.senderSession].filter(Boolean).join(' · ');
+            const dept = getDepartmentForUid(msg.senderId, msg);
+            const academic = [msg.senderCampus, dept, msg.senderSession].filter(Boolean).join(' · ');
             const av = renderAvatar(msg.senderAvatar, msg.senderName, 'sm', onlineSet.has(msg.senderId));
             return `
               <div class="msg-row ${isMine ? 'mine' : ''}">
@@ -3747,7 +4556,7 @@
         const p = getActiveParticipant();
         const onlineSet = new Set(getOnlineUsers().map((u) => u.uid));
         const filtMembers = getFilteredMembers();
-        const hasF = Boolean(state.campusFilter.trim() || state.sessionFilter.trim());
+        const hasF = Boolean(state.campusFilter.trim() || (state.departmentFilter.trim() && !isDeptSortMode(state.departmentFilter.trim())) || state.sessionFilter.trim());
 
         drawer.innerHTML = `
           <div style="display:flex;align-items:center;justify-content:space-between;">
@@ -3769,7 +4578,8 @@
             <div style="display:flex;flex-direction:column;gap:8px;">
               ${filtMembers.map((m) => {
                 const g = String(m.uid).startsWith('guest_') || m.username === 'hidden_guest';
-                const ac = [m.campusName, m.session].filter(Boolean).join(' · ');
+                const dept = getDepartmentForUid(m.uid, m);
+                const ac = [m.campusName, dept, m.session].filter(Boolean).join(' · ');
                 const av = renderAvatar(m.avatarUrl, m.displayName, 'xs', onlineSet.has(m.uid));
                 return g ? `
                   <div style="display:flex;align-items:center;gap:10px;padding:4px;">
@@ -4314,7 +5124,7 @@
         else if (act === 'mobile-back-rooms') { state.mobileShowRoomList = true; updateChatSidebarDom(); }
         else if (act === 'clear-campus-filter') { state.campusFilter = ''; const inp = document.getElementById('filter-campus'); if (inp) inp.value = ''; updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom(); }
         else if (act === 'clear-session-filter') { state.sessionFilter = ''; const inp = document.getElementById('filter-session'); if (inp) inp.value = ''; updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom(); }
-        else if (act === 'clear-all-filters') { state.campusFilter = ''; state.sessionFilter = ''; const ci = document.getElementById('filter-campus'); const si = document.getElementById('filter-session'); if (ci) ci.value = ''; if (si) si.value = ''; updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom(); }
+        else if (act === 'clear-all-filters') { state.campusFilter = ''; state.departmentFilter = ''; state.sessionFilter = ''; const ci = document.getElementById('filter-campus'); const di = document.getElementById('filter-department'); const si = document.getElementById('filter-session'); if (ci) ci.value = ''; if (di) di.value = ''; if (si) si.value = ''; updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom(); }
         else if (act === 'toggle-my-campus') {
           const p = getActiveParticipant();
           const mc = (p.campusName || '').trim(), ms = (p.session || '').trim();
@@ -4326,6 +5136,11 @@
           updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom();
         }
         else if (act === 'toggle-info-drawer') { if (state.isMember) { state.showInfoDrawer = !state.showInfoDrawer; updateChatDrawerDom(); } }
+        else if (act === 'toggle-audio-lounge') { state.showAudioLounge = !state.showAudioLounge; updateAudioLoungeDom(); }
+        else if (act === 'join-voice') joinVoiceLounge();
+        else if (act === 'leave-voice') leaveVoiceLounge(false);
+        else if (act === 'toggle-voice-mute') toggleVoiceMute();
+        else if (act === 'toggle-ambient') toggleAmbientAudio();
         else if (act === 'join-room') handleJoinRoom();
         else if (act === 'leave-room') handleLeaveRoom();
         else if (act === 'toggle-emoji') { state.showEmojiPicker = !state.showEmojiPicker; const pop = document.getElementById('chat-emoji-pop'); if (pop) pop.classList.toggle('hidden', !state.showEmojiPicker); }
@@ -4466,6 +5281,7 @@
         const id = e.target.id;
         if (id === 'filter-campus') { state.campusFilter = e.target.value; updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom(); }
         else if (id === 'filter-session') { state.sessionFilter = e.target.value; updateChatSidebarDom(); updateChatMessagesDom(); updateChatDrawerDom(); updateQuickFilterStatsDom(); }
+        else if (id === 'ambient-volume-range') { state.ambientVolume = Number(e.target.value); syncAmbientVolume(); }
         else if (id === 'chat-room-search') { state.searchQuery = e.target.value; updateChatSidebarDom(); }
         else if (id === 'guest-join-alias') { state.guestAliasInput = e.target.value; }
         else if (id === 'chat-draft-input') {
@@ -4488,6 +5304,20 @@
 
       document.addEventListener('change', async (e) => {
         const el = e.target;
+        if (el.id === 'filter-department') {
+          state.departmentFilter = el.value;
+          updateChatSidebarDom();
+          updateChatMessagesDom();
+          updateChatDrawerDom();
+          updateQuickFilterStatsDom();
+          return;
+        }
+        if (el.id === 'ambient-track-select') {
+          state.ambientTrack = el.value;
+          if (state.ambientPlaying) startAmbientEngine(state.ambientTrack);
+          else updateAudioLoungeDom();
+          return;
+        }
         if (el.dataset?.pref) {
           const k = el.dataset.pref;
           if (k === 'browserNotifications' && el.checked && 'Notification' in window) {

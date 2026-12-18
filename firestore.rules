@@ -208,6 +208,32 @@ service cloud.firestore {
         d.updatedAt is timestamp;
     }
 
+    function isValidVoicePeer(d) {
+      return d.keys().hasAll(['uid', 'roomId', 'displayName', 'username', 'isMuted', 'isSpeaking', 'joinedAt', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'roomId', 'displayName', 'username', 'avatarUrl', 'isMuted', 'isSpeaking', 'joinedAt', 'updatedAt']) &&
+        isValidId(d.uid) &&
+        isValidId(d.roomId) &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
+        isValidUsername(d.username) &&
+        (!('avatarUrl' in d) || (d.avatarUrl is string && d.avatarUrl.size() <= 300000)) &&
+        d.isMuted is bool &&
+        d.isSpeaking is bool &&
+        d.joinedAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidVoiceSignal(d) {
+      return d.keys().hasAll(['roomId', 'fromUid', 'toUid', 'type', 'payload', 'createdAt']) &&
+        d.keys().hasOnly(['roomId', 'fromUid', 'toUid', 'type', 'payload', 'createdAt']) &&
+        isValidId(d.roomId) &&
+        isValidId(d.fromUid) &&
+        isValidId(d.toUid) &&
+        d.fromUid != d.toUid &&
+        d.type in ['offer', 'answer', 'ice'] &&
+        d.payload is string && d.payload.size() >= 2 && d.payload.size() <= 16000 &&
+        d.createdAt is timestamp;
+    }
+
     function isValidPresence(d) {
       return d.keys().hasAll(['uid', 'displayName', 'status', 'lastSeen']) &&
         d.keys().hasOnly(['uid', 'displayName', 'username', 'status', 'currentRoomId', 'lastSeen']) &&
@@ -481,6 +507,70 @@ service cloud.firestore {
         allow delete: if isValidId(roomId) && isValidId(uid) && (
           (isVerified() && (isOwner(uid) || isModeratorOrAdmin())) ||
           (isPublicYouthRoom(roomId) && isGuestId(uid))
+        );
+      }
+
+      // Live Voice Lounge peers subcollection
+      match /voicePeers/{uid} {
+        allow get: if isValidId(roomId) && isValidId(uid) && (
+          isPublicYouthRoom(roomId) ||
+          (isVerified() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+        );
+        allow list: if isValidId(roomId) && (
+          (existing().roomId == roomId && isPublicYouthRoom(roomId)) ||
+          (isVerified() && existing().roomId == roomId && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+        );
+        allow create: if isValidId(roomId) && isValidId(uid) &&
+          isValidVoicePeer(incoming()) &&
+          incoming().uid == uid &&
+          incoming().roomId == roomId &&
+          incoming().joinedAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+          (
+            (isActiveUser() && isOwner(uid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid))) ||
+            (isPublicYouthRoom(roomId) && isGuestId(uid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(uid)))
+          );
+        allow update: if isValidId(roomId) && isValidId(uid) &&
+          isValidVoicePeer(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().roomId == existing().roomId &&
+          incoming().joinedAt == existing().joinedAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isMuted', 'isSpeaking', 'displayName', 'avatarUrl', 'updatedAt']) &&
+          (
+            (isActiveUser() && isOwner(uid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid))) ||
+            (isPublicYouthRoom(roomId) && isGuestId(uid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(uid)))
+          );
+        allow delete: if isValidId(roomId) && isValidId(uid) && (
+          (isVerified() && (isOwner(uid) || isModeratorOrAdmin())) ||
+          (isPublicYouthRoom(roomId) && isGuestId(uid))
+        );
+      }
+
+      // Ephemeral WebRTC signaling subcollection
+      match /voiceSignals/{signalId} {
+        allow get: if isValidId(roomId) && isValidId(signalId) && (
+          isPublicYouthRoom(roomId) ||
+          (isVerified() && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid))
+        );
+        allow list: if isValidId(roomId) && (
+          (existing().toUid != '' && isPublicYouthRoom(roomId)) ||
+          (isVerified() && existing().toUid == request.auth.uid && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+        );
+        allow create: if isValidId(roomId) && isValidId(signalId) &&
+          isValidVoiceSignal(incoming()) &&
+          incoming().roomId == roomId &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+          (
+            (isActiveUser() && incoming().fromUid == request.auth.uid && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid))) ||
+            (isPublicYouthRoom(roomId) && isGuestId(incoming().fromUid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(incoming().fromUid)))
+          );
+        allow update: if false;
+        allow delete: if isValidId(roomId) && isValidId(signalId) && (
+          (isVerified() && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid || isModeratorOrAdmin())) ||
+          (isPublicYouthRoom(roomId) && (isGuestId(existing().toUid) || isGuestId(existing().fromUid)))
         );
       }
     }
