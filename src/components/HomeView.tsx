@@ -289,7 +289,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
                   <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs text-[#F4FFF9]/90">
                     <span className="capitalize">{room.category}</span>
                     <span className="font-mono-nums">
-                      {room.memberCount} joined · {room.minAge}+
+                      {room.memberCount} joined
                     </span>
                   </div>
                 </div>

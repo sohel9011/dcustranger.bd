@@ -1657,7 +1657,7 @@
           'dcustranger is undergoing scheduled maintenance to keep our community rooms fast and reliable. Please check back shortly.',
         guidelines: [
           'Treat every member with respect. Harassment, hate speech, doxxing, and targeted abuse result in immediate suspension.',
-          'Age-appropriate safety: Members under 18 are restricted from adult-only spaces, and unrestricted anonymous one-to-one random matching is never enabled for minors.',
+          'Community safety: Keep all public discussions welcoming, respectful, and safe for everyone.',
           'No spam, unsolicited promotions, phishing links, or automated message flooding.',
           'Respect profile privacy. Never share private screenshots or personal details outside the platform.',
           'Report suspicious accounts or harmful messages immediately so moderators can review them promptly.',
@@ -1666,7 +1666,7 @@
           {
             question: 'How does dcustranger keep conversations safe?',
             answer:
-              'Accounts are secured with Firebase authentication, rooms follow strict age-appropriate access rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
+              'Accounts are secured with Firebase authentication, public rooms follow clear community safety rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
           },
           {
             question: 'Can I share my profile with friends outside dcustranger?',
@@ -1742,15 +1742,15 @@
         },
         {
           id: 'late-night-thoughts',
-          name: 'Late Night Lounge (18+)',
-          slug: 'late-night-lounge-18',
+          name: 'Late Night Lounge',
+          slug: 'late-night-lounge',
           description:
-            'Thoughtful late-evening conversations on careers, relationships, books, cinema, and life for verified adults 18+.',
+            'Thoughtful late-evening conversations on careers, campus life, books, cinema, and everyday stories.',
           category: 'interest',
           language: 'English / Bengali',
           coverImage: GENERATED_ASSETS.heroLounge,
           isPublic: true,
-          minAge: 18,
+          minAge: 13,
           retentionHours: 72,
         },
       ];
@@ -3221,7 +3221,7 @@
                   </button>
                   <div class="room-card-img-meta">
                     <span style="text-transform:capitalize;">${esc(r.category === 'bangladesh' ? 'Campus Adda' : r.category)}</span>
-                    <span class="font-mono-nums">${r.memberCount || 0} joined · ${r.minAge || 13}+</span>
+                    <span class="font-mono-nums">${r.memberCount || 0} joined</span>
                   </div>
                 </div>
                 <div style="padding:20px;flex:1;display:flex;flex-direction:column;justify-content:space-between;width:100%;">
@@ -3738,7 +3738,7 @@
             <div class="grid-3" style="margin-top:20px;">
               <div style="border-radius:12px;border:1px solid var(--border);padding:14px;"><div class="muted" style="font-size:12px;">Account Role</div><div style="margin-top:4px;font-weight:600;text-transform:capitalize;">${esc(state.userAccount.role)}</div></div>
               <div style="border-radius:12px;border:1px solid var(--border);padding:14px;"><div class="muted" style="font-size:12px;">Status</div><div class="text-emerald" style="margin-top:4px;font-weight:600;text-transform:capitalize;">${esc(state.userAccount.accountStatus)}</div></div>
-              <div style="border-radius:12px;border:1px solid var(--border);padding:14px;"><div class="muted" style="font-size:12px;">Age Tier</div><div style="margin-top:4px;font-weight:600;">${state.userAccount.isAdultVerified ? 'Adult Verified (18+)' : 'Youth Safe (13–17)'}</div></div>
+              <div style="border-radius:12px;border:1px solid var(--border);padding:14px;"><div class="muted" style="font-size:12px;">Community Access</div><div style="margin-top:4px;font-weight:600;">All Public Rooms</div></div>
             </div>
             <form id="change-pw-form" style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);">
               <div style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:12px;"><span class="text-emerald">${ico('key', 16)}</span> Change Password</div>
@@ -4502,17 +4502,6 @@
         const activeRoom = getActiveRoom();
         if (!activeRoom) return;
         if (isSuspended()) { pushToast('Your account is currently suspended from joining rooms.', 'error'); return; }
-        if (activeRoom.minAge >= 18) {
-          if (!state.firebaseUser) {
-            openAuth('login');
-            pushToast('Sign in with an adult-verified account (18+) to enter this lounge.', 'info');
-            return;
-          }
-          if (!state.userAccount?.isAdultVerified) {
-            pushToast('This lounge is restricted to verified members aged 18 and above.', 'error');
-            return;
-          }
-        }
         const p = getActiveParticipant();
         let finalName = p.displayName;
         if (p.isGuest && state.guestAliasInput.trim()) {
@@ -4869,7 +4858,6 @@
                     <span class="font-mono-nums">${r.memberCount || 0} members</span>
                     ${r.campusName ? ` · ${esc(r.campusName)}` : ''}
                     ${r.session ? ` · <span class="font-mono-nums">${esc(r.session)}</span>` : ''}
-                    ${r.minAge >= 18 ? ` · <span class="text-coral" style="font-weight:600;">18+</span>` : ''}
                   </div>
                 </div>
               </div>`;
@@ -4945,7 +4933,6 @@
         }
 
         if (!state.isMember) {
-          const locked18 = activeRoom.minAge >= 18 && !state.userAccount?.isAdultVerified;
           main.innerHTML = `
             ${headerHtml}
             <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;overflow-y:auto;">
@@ -4953,25 +4940,20 @@
               <h3 style="margin-top:20px;font-size:24px;font-weight:700;">${esc(activeRoom.name)}</h3>
               <p class="muted" style="margin-top:8px;max-width:440px;font-size:14px;line-height:1.55;">${esc(activeRoom.description)}</p>
               <div class="muted" style="margin-top:10px;font-size:12px;">
-                Language: ${esc(activeRoom.language)} · Minimum Age: ${activeRoom.minAge}+ · ${activeRoom.retentionHours > 0 ? `${Math.round(activeRoom.retentionHours / 24)}-day retention` : 'Persistent history'}
+                Language: ${esc(activeRoom.language)} · ${activeRoom.retentionHours > 0 ? `${Math.round(activeRoom.retentionHours / 24)}-day retention` : 'Persistent history'}
               </div>
-              ${locked18 ? `
-                <div style="margin-top:20px;max-width:420px;display:flex;flex-direction:column;gap:12px;">
-                  <div class="alert-box error">This 18+ lounge requires a signed-in adult-verified account. All other rooms like Campus Adda can be joined hiddenly without signing in.</div>
-                  ${!state.firebaseUser ? `<button type="button" class="btn-secondary" data-action="open-auth" data-mode="login">Sign In (Optional 18+ Verification)</button>` : ''}
-                </div>` : `
-                <div style="margin-top:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;">
-                  ${p.isGuest ? `
-                    <div style="text-align:left;">
-                      <label class="label">Hidden Display Nickname (no account needed)</label>
-                      <input id="guest-join-alias" type="text" maxlength="40" value="${esc(state.guestAliasInput)}" placeholder="Hidden Guest" class="input" />
-                    </div>` : ''}
-                  <button type="button" data-action="join-room" class="btn-primary" style="width:100%;padding:12px;" ${state.joiningOrLeaving ? 'disabled' : ''}>
-                    ${p.isGuest ? ico('eyeOff', 16) : ico('users', 16)}
-                    <span>${state.joiningOrLeaving ? 'Joining...' : p.isGuest ? 'Join & Chat Hiddenly' : 'Join Community Room'}</span>
-                  </button>
-                  ${p.isGuest ? `<button type="button" data-action="open-auth" data-mode="login" class="muted" style="font-size:12px;padding:4px;">Or sign in with a personal profile (optional)</button>` : ''}
-                </div>`}
+              <div style="margin-top:24px;width:100%;max-width:380px;display:flex;flex-direction:column;gap:12px;">
+                ${p.isGuest ? `
+                  <div style="text-align:left;">
+                    <label class="label">Hidden Display Nickname (no account needed)</label>
+                    <input id="guest-join-alias" type="text" maxlength="40" value="${esc(state.guestAliasInput)}" placeholder="Hidden Guest" class="input" />
+                  </div>` : ''}
+                <button type="button" data-action="join-room" class="btn-primary" style="width:100%;padding:12px;" ${state.joiningOrLeaving ? 'disabled' : ''}>
+                  ${p.isGuest ? ico('eyeOff', 16) : ico('users', 16)}
+                  <span>${state.joiningOrLeaving ? 'Joining...' : p.isGuest ? 'Join & Chat Hiddenly' : 'Join Community Room'}</span>
+                </button>
+                ${p.isGuest ? `<button type="button" data-action="open-auth" data-mode="login" class="muted" style="font-size:12px;padding:4px;">Or sign in with a personal profile (optional)</button>` : ''}
+              </div>
             </div>`;
           updateChatHeaderMetaDom();
           return;
@@ -5150,7 +5132,6 @@
           <div class="muted" style="margin-top:12px;font-size:12px;display:flex;flex-direction:column;gap:4px;">
             <div>Category: ${esc(activeRoom.category === 'bangladesh' ? 'Campus Adda' : activeRoom.category)}</div>
             <div>Language: ${esc(activeRoom.language)}</div>
-            <div>Age policy: ${activeRoom.minAge}+</div>
           </div>
           ${p.isGuest ? `
             <div class="alert-box info" style="margin-top:16px;">
@@ -5346,12 +5327,9 @@
                     <input id="ar-campus" class="input" maxlength="120" value="${esc(rf.campusName)}" placeholder="Campus Name (optional)" />
                     <input id="ar-session" class="input" maxlength="40" value="${esc(rf.session)}" placeholder="Session (optional)" />
                   </div>
-                  <div class="grid-2">
-                    <select id="ar-age" class="select">
-                      <option value="13" ${rf.minAge === 13 ? 'selected' : ''}>Youth Safe (13+)</option>
-                      <option value="18" ${rf.minAge === 18 ? 'selected' : ''}>Adults Only (18+)</option>
-                    </select>
-                    <input id="ar-ret" type="number" min="0" max="8760" value="${rf.retention}" class="input" placeholder="Retention hours" />
+                  <div>
+                    <label class="label">Message Retention (Hours)</label>
+                    <input id="ar-ret" type="number" min="0" max="8760" value="${rf.retention}" class="input" placeholder="Retention hours (e.g. 168)" />
                   </div>
                   <label style="display:flex;align-items:center;gap:8px;font-size:14px;">
                     <input id="ar-public" type="checkbox" ${rf.isPublic ? 'checked' : ''} style="accent-color:#20C997;" /> Visible in public directory
@@ -5370,7 +5348,7 @@
                   <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:14px;">
                     <div>
                       <div style="font-weight:600;">${esc(r.name)}</div>
-                      <div class="muted" style="font-size:12px;">${esc(r.category)} · ${esc(r.language)} · ${r.minAge}+ · <span class="font-mono-nums">${r.memberCount || 0} members</span>${r.campusName ? ` · ${esc(r.campusName)}` : ''}${r.session ? ` · ${esc(r.session)}` : ''}</div>
+                      <div class="muted" style="font-size:12px;">${esc(r.category)} · ${esc(r.language)} · <span class="font-mono-nums">${r.memberCount || 0} members</span>${r.campusName ? ` · ${esc(r.campusName)}` : ''}${r.session ? ` · ${esc(r.session)}` : ''}</div>
                     </div>
                     ${admin ? `
                       <div style="display:flex;gap:8px;">
@@ -5507,7 +5485,7 @@
           const body = state.legalModal === 'privacy'
             ? '<p>You can participate hiddenly in public rooms without sharing personal details. When you optionally create a personal account, your email address and private settings remain strictly protected.</p><p style="margin-top:10px;">Public profile links display only your chosen bio, interests, campus, language, and avatar when Public Visibility is enabled.</p>'
             : state.legalModal === 'terms'
-            ? '<p>Members must be at least 13 years old to participate. Rooms designated 18+ are restricted to verified adult members. Unrestricted anonymous 1-on-1 matching for minors is prohibited.</p><p style="margin-top:10px;">Harassment, impersonation, spam, or circumvention of moderation rules may lead to suspension.</p>'
+            ? '<p>Members must treat everyone respectfully and follow community moderation rules across all public rooms.</p><p style="margin-top:10px;">Harassment, impersonation, spam, or circumvention of moderation rules may lead to suspension.</p>'
             : '<p>Need assistance with your account, a room, or a moderation appeal? Use the Report button on any profile or message, or contact support@dcustranger.bd.</p>';
           root.innerHTML = `
             <div class="modal-backdrop">
@@ -6238,7 +6216,7 @@
           const lang = (document.getElementById('ar-lang').value.trim() || 'English').slice(0, 50);
           const campus = document.getElementById('ar-campus').value.trim().slice(0, 120);
           const session = document.getElementById('ar-session').value.trim().slice(0, 40);
-          const minAge = Number(document.getElementById('ar-age').value) === 18 ? 18 : 13;
+          const minAge = 13;
           const rawRet = Number(document.getElementById('ar-ret').value);
           const ret = Number.isFinite(rawRet) ? Math.max(0, Math.min(8760, Math.round(rawRet))) : 168;
           const isPub = document.getElementById('ar-public').checked;

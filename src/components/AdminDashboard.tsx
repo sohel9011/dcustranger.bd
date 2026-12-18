@@ -75,7 +75,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [roomLanguage, setRoomLanguage] = useState('English');
   const [roomCampus, setRoomCampus] = useState('');
   const [roomSession, setRoomSession] = useState('');
-  const [roomMinAge, setRoomMinAge] = useState<number>(13);
   const [roomIsPublic, setRoomIsPublic] = useState(true);
   const [roomRetention, setRoomRetention] = useState<number>(168);
 
@@ -281,7 +280,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
           language: roomLanguage.trim().slice(0, 50),
           campusName: cleanCampus,
           session: cleanSession,
-          minAge: roomMinAge,
+          minAge: 13,
           isPublic: roomIsPublic,
           retentionHours: roomRetention,
           updatedAt: serverTimestamp(),
@@ -304,7 +303,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               ? GENERATED_ASSETS.roomWorldwide
               : GENERATED_ASSETS.roomTech,
           isPublic: roomIsPublic,
-          minAge: roomMinAge,
+          minAge: 13,
           createdBy: firebaseUser.uid,
           memberCount: 0,
           messageCount: 0,
@@ -645,15 +644,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   className="rounded-xl border border-white/10 bg-[#061510] px-3 py-2 text-sm text-[#F4FFF9]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <select
-                  value={roomMinAge}
-                  onChange={(e) => setRoomMinAge(Number(e.target.value))}
-                  className="rounded-xl border border-white/10 bg-[#061510] px-3 py-2 text-sm text-[#F4FFF9]"
-                >
-                  <option value={13}>Youth Safe (13+)</option>
-                  <option value={18}>Adults Only (18+)</option>
-                </select>
+              <div>
+                <label className="block text-xs text-[#91A89D] mb-1">Retention Hours</label>
                 <input
                   type="number"
                   min={0}
@@ -661,7 +653,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   value={roomRetention}
                   onChange={(e) => setRoomRetention(Number(e.target.value))}
                   placeholder="Retention hours"
-                  className="rounded-xl border border-white/10 bg-[#061510] px-3 py-2 text-sm text-[#F4FFF9]"
+                  className="w-full rounded-xl border border-white/10 bg-[#061510] px-3 py-2 text-sm text-[#F4FFF9]"
                 />
               </div>
               <label className="flex items-center gap-2 text-sm">
@@ -709,7 +701,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 <div>
                   <div className="font-display font-semibold">{r.name}</div>
                   <div className="text-xs text-[#91A89D]">
-                    {r.category} · {r.language} · {r.minAge}+ ·{' '}
+                    {r.category} · {r.language} ·{' '}
                     <span className="font-mono-nums">{r.memberCount} members</span>
                     {r.campusName ? ` · ${r.campusName}` : ''}
                     {r.session ? ` · ${r.session}` : ''}
@@ -727,7 +719,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         setRoomLanguage(r.language);
                         setRoomCampus(r.campusName || '');
                         setRoomSession(r.session || '');
-                        setRoomMinAge(r.minAge);
                         setRoomIsPublic(r.isPublic);
                         setRoomRetention(r.retentionHours);
                       }}

@@ -611,8 +611,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="flex items-start gap-2.5 rounded-xl border border-[#20C997]/20 bg-[#20C997]/5 p-3 text-xs text-[#91A89D]">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#20C997] mt-0.5" />
               <span>
-                By continuing, you agree to dcustranger&apos;s age-appropriate community safety rules.
-                Minors (13–17) only access youth-safe moderated community rooms.
+                By continuing, you agree to dcustranger&apos;s community safety rules across all public rooms.
               </span>
             </div>
 

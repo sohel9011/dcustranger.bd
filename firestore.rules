@@ -63,7 +63,6 @@ service cloud.firestore {
     function isPublicYouthRoom(roomId) {
       return exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
         get(/databases/$(database)/documents/chatRooms/$(roomId)).data.isPublic == true &&
-        get(/databases/$(database)/documents/chatRooms/$(roomId)).data.minAge < 18 &&
         get(/databases/$(database)/documents/chatRooms/$(roomId)).data.status == 'active';
     }
 
@@ -420,7 +419,7 @@ service cloud.firestore {
       allow update: if isValidId(roomId) && isValidChatRoom(incoming()) && (
         isAdmin() ||
         (
-          (isActiveUser() || (existing().isPublic == true && existing().minAge < 18 && existing().status == 'active')) &&
+          (isActiveUser() || (existing().isPublic == true && existing().status == 'active')) &&
           incoming().createdBy == existing().createdBy &&
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&

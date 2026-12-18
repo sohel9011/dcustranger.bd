@@ -169,9 +169,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </div>
                   </div>
                   <div className="rounded-xl border border-[#061510]/10 dark:border-white/10 p-4">
-                    <div className="text-xs text-[#4A6659] dark:text-[#91A89D]">Age Tier</div>
+                    <div className="text-xs text-[#4A6659] dark:text-[#91A89D]">Community Access</div>
                     <div className="mt-1 font-semibold">
-                      {userAccount.isAdultVerified ? 'Adult Verified (18+)' : 'Youth Safe (13–17)'}
+                      All Public Rooms
                     </div>
                   </div>
                 </div>
@@ -642,7 +642,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               ) : legalModal === 'terms' ? (
                 <>
                   <p>
-                    Members must be at least 13 years old to participate. Rooms designated 18+ are restricted to verified adult members. Unrestricted anonymous 1-on-1 matching for minors is strictly prohibited.
+                    Members must treat everyone respectfully and follow community moderation rules across all public rooms.
                   </p>
                   <p>
                     Harassment, impersonation, spam, or circumvention of moderation rules may lead to suspension.

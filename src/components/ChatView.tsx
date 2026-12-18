@@ -435,18 +435,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
       return;
     }
 
-    if (activeRoom.minAge >= 18) {
-      if (!firebaseUser) {
-        onOpenAuth('login');
-        pushToast('Sign in with an adult-verified account (18+) to enter this lounge.', 'info');
-        return;
-      }
-      if (!userAccount?.isAdultVerified) {
-        pushToast('This lounge is restricted to verified members aged 18 and above.', 'error');
-        return;
-      }
-    }
-
     let finalName = activeParticipant.displayName;
     if (activeParticipant.isGuest && guestAliasInput.trim()) {
       finalName = guestAliasInput.trim().slice(0, 40);
@@ -899,12 +887,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                             <span className="font-mono-nums">{room.session}</span>
                           </>
                         )}
-                        {room.minAge >= 18 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <span className="text-[#FF607A] font-medium">18+</span>
-                          </>
-                        )}
                       </div>
                     </div>
                   </button>
@@ -1018,29 +1000,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
                     {activeRoom.description}
                   </p>
                   <div className="mt-3 text-xs text-[#91A89D]">
-                    Language: {activeRoom.language} · Minimum Age: {activeRoom.minAge}+ ·{' '}
+                    Language: {activeRoom.language} ·{' '}
                     {activeRoom.retentionHours > 0
                       ? `${Math.round(activeRoom.retentionHours / 24)}-day retention`
                       : 'Persistent history'}
                   </div>
 
-                  {activeRoom.minAge >= 18 && !userAccount?.isAdultVerified ? (
-                    <div className="mt-5 space-y-3 max-w-md">
-                      <div className="rounded-xl border border-[#FF607A]/30 bg-[#FF607A]/10 px-4 py-3 text-xs text-[#FF607A]">
-                        This 18+ lounge requires a signed-in adult-verified account. All other rooms like Campus Adda can be joined hiddenly without signing in.
-                      </div>
-                      {!firebaseUser && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenAuth('login')}
-                          className="rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold hover:text-[#20C997]"
-                        >
-                          Sign In (Optional 18+ Verification)
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="mt-6 w-full max-w-sm space-y-3">
+                  <div className="mt-6 w-full max-w-sm space-y-3">
                       {activeParticipant.isGuest && (
                         <div className="text-left">
                           <label className="block text-xs font-medium text-[#4A6659] dark:text-[#91A89D] mb-1.5">
@@ -1085,7 +1051,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </button>
                       )}
                     </div>
-                  )}
                 </div>
               ) : (
                 <div className="flex-1 flex min-h-0">
@@ -1388,7 +1353,6 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       <div className="mt-3 text-xs text-[#91A89D] space-y-1">
                         <div>Category: {activeRoom.category === 'bangladesh' ? 'Campus Adda' : activeRoom.category}</div>
                         <div>Language: {activeRoom.language}</div>
-                        <div>Age policy: {activeRoom.minAge}+</div>
                       </div>
 
                       {activeParticipant.isGuest && (

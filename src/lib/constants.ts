@@ -27,7 +27,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     'dcustranger is undergoing scheduled maintenance to keep our community rooms fast and reliable. Please check back shortly.',
   guidelines: [
     'Treat every member with respect. Harassment, hate speech, doxxing, and targeted abuse result in immediate suspension.',
-    'Age-appropriate safety: Members under 18 are restricted from adult-only spaces, and unrestricted anonymous one-to-one random matching is never enabled for minors.',
+    'Community safety: Keep all public discussions welcoming, respectful, and safe for everyone.',
     'No spam, unsolicited promotions, phishing links, or automated message flooding.',
     'Respect profile privacy. Never share private screenshots or personal details outside the platform.',
     'Report suspicious accounts or harmful messages immediately so moderators can review them promptly.',
@@ -36,7 +36,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     {
       question: 'How does dcustranger keep conversations safe?',
       answer:
-        'Accounts are secured with Firebase authentication, rooms follow strict age-appropriate access rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
+        'Accounts are secured with Firebase authentication, public rooms follow clear community safety rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
     },
     {
       question: 'Can I share my profile with friends outside dcustranger?',
@@ -123,15 +123,15 @@ export const STARTER_ROOMS: Array<{
   },
   {
     id: 'late-night-thoughts',
-    name: 'Late Night Lounge (18+)',
-    slug: 'late-night-lounge-18',
+    name: 'Late Night Lounge',
+    slug: 'late-night-lounge',
     description:
-      'Thoughtful late-evening conversations on careers, relationships, books, cinema, and life for verified adults 18+.',
+      'Thoughtful late-evening conversations on careers, campus life, books, cinema, and everyday stories.',
     category: 'interest',
     language: 'English / Bengali',
     coverImage: GENERATED_ASSETS.heroLounge,
     isPublic: true,
-    minAge: 18,
+    minAge: 13,
     retentionHours: 72,
   },
 ];
