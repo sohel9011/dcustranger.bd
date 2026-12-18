@@ -1450,7 +1450,6 @@
         GoogleAuthProvider,
         createUserWithEmailAndPassword,
         onAuthStateChanged,
-        sendEmailVerification,
         sendPasswordResetEmail,
         signInWithEmailAndPassword,
         signInWithPopup,
@@ -1526,12 +1525,12 @@
           {
             question: 'How does dcustranger keep conversations safe?',
             answer:
-              'Every account requires email verification, rooms follow strict age-appropriate access rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
+              'Accounts are secured with Firebase authentication, rooms follow strict age-appropriate access rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
           },
           {
             question: 'Can I share my profile with friends outside dcustranger?',
             answer:
-              'Yes. Every verified member receives a unique shareable URL at dcustranger.bd/profile/username. You can keep your profile public or switch it to private at any time in Settings.',
+              'Yes. Every registered member receives a unique shareable URL at dcustranger.bd/profile/username. You can keep your profile public or switch it to private at any time in Settings.',
           },
           {
             question: 'Do my profile, messages, and theme preferences sync across devices?',
@@ -1668,6 +1667,39 @@
           return { ok: false, reason: 'Please avoid excessive repeated characters.' };
         }
         return { ok: true };
+      }
+
+      function formatAuthError(err) {
+        const code = err?.code || '';
+        const msg = err?.message || 'Authentication failed.';
+        if (code === 'auth/operation-not-allowed') {
+          return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). You can use Google Sign-In immediately or enable Email/Password in Firebase Console.';
+        }
+        if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+          return 'Incorrect email or password.';
+        }
+        if (code === 'auth/email-already-in-use') {
+          return 'An account with this email already exists. Try signing in instead.';
+        }
+        if (code === 'auth/weak-password') {
+          return 'Password must be at least 6 characters.';
+        }
+        if (code === 'auth/invalid-email') {
+          return 'Please enter a valid email address.';
+        }
+        if (code === 'auth/too-many-requests') {
+          return 'Too many attempts. Please wait a moment and try again.';
+        }
+        if (code === 'auth/popup-closed-by-user') {
+          return 'Sign-in popup was closed before completing.';
+        }
+        if (code === 'auth/network-request-failed') {
+          return 'Network error. Please check your internet connection and try again.';
+        }
+        if (code === 'auth/unauthorized-domain') {
+          return `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains to use Google Sign-In here, or use Email Sign-Up.`;
+        }
+        return msg;
       }
 
       function esc(val) {
@@ -2080,7 +2112,7 @@
 
       function getActiveParticipant() {
         const fu = state.firebaseUser;
-        if (fu && fu.emailVerified && state.userProfile && state.userAccount) {
+        if (fu && state.userProfile && state.userAccount) {
           return {
             uid: fu.uid,
             displayName: state.userProfile.displayName,
@@ -2117,29 +2149,24 @@
 
       function isAdmin() {
         const fu = state.firebaseUser;
-        if (!fu || !fu.emailVerified) return false;
-        if (fu.email === ADMIN_BOOTSTRAP_EMAIL) return true;
+        if (!fu) return false;
+        if (fu.email === ADMIN_BOOTSTRAP_EMAIL && fu.emailVerified) return true;
         return state.hasAdminDoc && state.adminDocRole === 'admin';
       }
 
       function isModerator() {
         if (isAdmin()) return true;
-        return !!state.firebaseUser?.emailVerified && state.hasAdminDoc && state.adminDocRole === 'moderator';
-      }
-
-      function needsVerification() {
-        return !!state.firebaseUser && !state.firebaseUser.emailVerified;
+        return !!state.firebaseUser && state.hasAdminDoc && state.adminDocRole === 'moderator';
       }
 
       function needsOnboarding() {
-        return !!state.firebaseUser && state.firebaseUser.emailVerified && !state.accountLoading && !state.userProfile;
+        return !!state.firebaseUser && !state.accountLoading && !state.userProfile;
       }
 
       function needsAcademicDetails() {
         const p = state.userProfile;
         return (
           !!state.firebaseUser &&
-          state.firebaseUser.emailVerified &&
           !state.accountLoading &&
           !!p &&
           (!String(p.campusName || '').trim() || !String(p.subject || '').trim() || !String(p.session || '').trim())
@@ -2254,7 +2281,7 @@
         }
       }
 
-      function startAccountListeners(uid, emailVerified) {
+      function startAccountListeners(uid) {
         stopAccountListeners();
         if (!uid) return;
         state.accountLoading = true;
@@ -2324,62 +2351,62 @@
           () => { state.hasAdminDoc = false; state.adminDocRole = null; }
         );
 
-        if (emailVerified) {
-          unsubBlocks = onSnapshot(
-            query(collection(db, 'blocks'), where('blockerId', '==', uid), limit(100)),
-            (snap) => {
-              state.blocks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-              if (state.view.name === 'chat') updateChatMessagesDom();
-              if (state.view.name === 'settings') renderMainView(true);
-            }
-          );
-          unsubNotifs = onSnapshot(
-            query(collection(db, 'notifications'), where('recipientId', '==', uid), limit(30)),
-            (snap) => {
-              state.notifications = snap.docs
-                .map((d) => ({ id: d.id, ...d.data() }))
-                .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-              if (state.view.name === 'settings') renderMainView(true);
-            }
-          );
-          unsubBookmarks = onSnapshot(
-            query(collection(db, 'users', uid, 'bookmarks'), limit(100)),
-            (snap) => {
-              state.bookmarkedRoomIds = snap.docs.map((d) => d.id);
-              refreshBookmarkViews();
-            },
-            (err) => {
-              try {
-                handleFirestoreError(err, OperationType.LIST, `users/${uid}/bookmarks`);
-              } catch {}
-              state.bookmarkedRoomIds = loadLocalBookmarks(uid);
-              refreshBookmarkViews();
-            }
-          );
-        } else {
-          state.bookmarkedRoomIds = loadLocalBookmarks(uid);
-        }
+        unsubBlocks = onSnapshot(
+          query(collection(db, 'blocks'), where('blockerId', '==', uid), limit(100)),
+          (snap) => {
+            state.blocks = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            if (state.view.name === 'chat') updateChatMessagesDom();
+            if (state.view.name === 'settings') renderMainView(true);
+          },
+          () => {}
+        );
+        unsubNotifs = onSnapshot(
+          query(collection(db, 'notifications'), where('recipientId', '==', uid), limit(30)),
+          (snap) => {
+            state.notifications = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+            if (state.view.name === 'settings') renderMainView(true);
+          },
+          () => {}
+        );
+        unsubBookmarks = onSnapshot(
+          query(collection(db, 'users', uid, 'bookmarks'), limit(100)),
+          (snap) => {
+            state.bookmarkedRoomIds = snap.docs.map((d) => d.id);
+            refreshBookmarkViews();
+          },
+          () => {
+            state.bookmarkedRoomIds = loadLocalBookmarks(uid);
+            refreshBookmarkViews();
+          }
+        );
       }
 
       function startPublicListeners() {
         getDocFromServer(doc(db, 'test', 'connection')).catch(() => {});
 
-        onSnapshot(doc(db, 'siteSettings', 'global'), (snap) => {
-          if (snap.exists()) {
-            const data = snap.data();
-            state.siteSettings = {
-              ...DEFAULT_SITE_SETTINGS,
-              ...data,
-              logoUrl: data.logoUrl || DEFAULT_SITE_SETTINGS.logoUrl,
-              faqs: Array.isArray(data.faqs) ? data.faqs : DEFAULT_SITE_SETTINGS.faqs,
-              guidelines: Array.isArray(data.guidelines) ? data.guidelines : DEFAULT_SITE_SETTINGS.guidelines,
-            };
-          } else {
-            state.siteSettings = { ...DEFAULT_SITE_SETTINGS };
-          }
-          renderChrome();
-          if (state.view.name === 'home' || state.siteSettings.maintenanceMode) renderMainView(false);
-        });
+        onSnapshot(
+          doc(db, 'siteSettings', 'global'),
+          (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              state.siteSettings = {
+                ...DEFAULT_SITE_SETTINGS,
+                ...data,
+                maintenanceMode: false,
+                logoUrl: data.logoUrl || DEFAULT_SITE_SETTINGS.logoUrl,
+                faqs: Array.isArray(data.faqs) ? data.faqs : DEFAULT_SITE_SETTINGS.faqs,
+                guidelines: Array.isArray(data.guidelines) ? data.guidelines : DEFAULT_SITE_SETTINGS.guidelines,
+              };
+            } else {
+              state.siteSettings = { ...DEFAULT_SITE_SETTINGS, maintenanceMode: false };
+            }
+            renderChrome();
+            if (state.view.name === 'home') renderMainView(false);
+          },
+          () => {}
+        );
 
         onSnapshot(
           query(collection(db, 'announcements'), where('isActive', '==', true), limit(10)),
@@ -2388,7 +2415,8 @@
               .map((d) => ({ id: d.id, ...d.data() }))
               .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
             renderAnnouncement();
-          }
+          },
+          () => {}
         );
 
         onSnapshot(
@@ -2397,7 +2425,8 @@
             state.presenceNow = Date.now();
             state.rawPresenceDocs = snap.docs.map((d) => d.data());
             updatePresenceUI();
-          }
+          },
+          () => {}
         );
         setInterval(() => {
           state.presenceNow = Date.now();
@@ -2456,7 +2485,7 @@
               const clean = fallback.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').slice(0, 18);
               state.obUsername = clean.length >= 3 ? clean : `user_${Math.floor(100 + Math.random() * 900)}`;
             }
-            startAccountListeners(user.uid, !!user.emailVerified);
+            startAccountListeners(user.uid);
           } else {
             stopAccountListeners();
             stopAdminListeners();
@@ -2523,17 +2552,12 @@
         const currentlySaved = isRoomBookmarked(roomId);
         const fu = state.firebaseUser;
 
-        if (!fu || !fu.emailVerified) {
-          const uid = fu?.uid || state.guestSession.uid;
+        if (!fu) {
           const next = currentlySaved
             ? (state.bookmarkedRoomIds || []).filter((id) => id !== roomId)
             : [...new Set([roomId, ...(state.bookmarkedRoomIds || [])])];
           state.bookmarkedRoomIds = next;
-          if (!fu) {
-            persistGuestSession((prev) => ({ ...prev, bookmarkedRooms: next }));
-          } else {
-            saveLocalBookmarks(uid, next);
-          }
+          persistGuestSession((prev) => ({ ...prev, bookmarkedRooms: next }));
           refreshBookmarkViews();
           pushToast(currentlySaved ? `Removed ${roomName} from saved rooms.` : `Saved ${roomName} for quick access.`, currentlySaved ? 'info' : 'success');
           return;
@@ -2582,14 +2606,17 @@
         if (prefs.theme) state.theme = prefs.theme;
         if (prefs.accent) state.accent = prefs.accent;
         syncThemeDOM();
+        const sanitized = { ...prefs };
+        if (typeof sanitized.language === 'string') sanitized.language = sanitized.language.slice(0, 50);
+        if (typeof sanitized.country === 'string') sanitized.country = sanitized.country.slice(0, 80);
         if (!state.firebaseUser || !state.userAccount) {
           persistGuestSession((prev) => ({
             ...prev,
-            preferences: { ...prev.preferences, ...prefs },
+            preferences: { ...prev.preferences, ...sanitized },
           }));
           return;
         }
-        const merged = { ...(state.userAccount.preferences || {}), ...prefs };
+        const merged = { ...(state.userAccount.preferences || {}), ...sanitized };
         await updateDoc(doc(db, 'users', state.firebaseUser.uid), {
           preferences: merged,
           updatedAt: serverTimestamp(),
@@ -2607,12 +2634,13 @@
           const ok = await checkUsernameAvailable(nextU);
           if (!ok) throw new Error('Username is already taken.');
         }
+        const nextDisplayName = (updates.displayName ?? up.displayName).trim().slice(0, 60);
+        if (!nextDisplayName) throw new Error('Display name cannot be empty.');
         const batch = writeBatch(db);
         if (nextU !== oldU) {
           batch.set(doc(db, 'usernames', nextU), { uid: fu.uid, username: nextU, createdAt: serverTimestamp() });
           batch.delete(doc(db, 'usernames', oldU));
         }
-        const nextDisplayName = (updates.displayName ?? up.displayName).trim().slice(0, 60);
         const nextCountry = (updates.country ?? up.country).trim().slice(0, 80);
         const nextLang = (updates.preferredLanguage ?? up.preferredLanguage).trim().slice(0, 60);
         const nextCampus = (updates.campusName ?? up.campusName ?? '').trim().slice(0, 120);
@@ -3204,6 +3232,7 @@
               avatarUrl: p.avatarUrl || '',
               coverUrl: p.coverUrl || '',
             };
+            document.title = `${p.displayName} (@${p.username}) — dcustranger`;
           }
           state.profileLoading = false;
           renderMainView(true);
@@ -3346,9 +3375,9 @@
                       <div><label class="label">Unique Username</label><input id="pf-username" class="input" required maxlength="24" value="${esc(state.profileForm.username)}" /></div>
                     </div>
                     <div class="grid-3">
-                      <div><label class="label">Campus Name</label><input id="pf-campus" class="input" maxlength="120" value="${esc(state.profileForm.campusName)}" placeholder="e.g. Dhaka College" /></div>
-                      <div><label class="label">Subject / Department</label><input id="pf-subject" class="input" maxlength="100" value="${esc(state.profileForm.subject)}" placeholder="e.g. Economics" /></div>
-                      <div><label class="label">Session</label><input id="pf-session" class="input" maxlength="40" value="${esc(state.profileForm.session)}" placeholder="e.g. 2022-23" /></div>
+                      <div><label class="label">Campus Name</label><input id="pf-campus" class="input" required maxlength="120" value="${esc(state.profileForm.campusName)}" placeholder="e.g. Dhaka College" /></div>
+                      <div><label class="label">Subject / Department</label><input id="pf-subject" class="input" required maxlength="100" value="${esc(state.profileForm.subject)}" placeholder="e.g. Economics" /></div>
+                      <div><label class="label">Session</label><input id="pf-session" class="input" required maxlength="40" value="${esc(state.profileForm.session)}" placeholder="e.g. 2022-23" /></div>
                     </div>
                     <div class="grid-2">
                       <div>
@@ -3778,7 +3807,8 @@
             updateFilterDatalistsDom();
             updateQuickFilterStatsDom();
             updateDoc(doc(db, 'chatRooms', roomId, 'members', p.uid), { lastReadAt: serverTimestamp() }).catch(() => {});
-          }
+          },
+          () => {}
         );
 
         unsubMembers = onSnapshot(
@@ -3789,7 +3819,8 @@
             updateChatDrawerDom();
             updateFilterDatalistsDom();
             updateQuickFilterStatsDom();
-          }
+          },
+          () => {}
         );
 
         unsubTyping = onSnapshot(
@@ -3800,7 +3831,8 @@
               .map((d) => d.data())
               .filter((t) => t.uid !== p.uid && t.isTyping && (!t.updatedAt || now - t.updatedAt.toMillis() < 7000));
             updateChatTypingDom();
-          }
+          },
+          () => {}
         );
 
         unsubVoicePeers = onSnapshot(
@@ -4946,25 +4978,41 @@
         stopAdminListeners();
         if (!state.firebaseUser || (!isAdmin() && !isModerator())) return;
         if (isAdmin()) {
-          unsubAdminUsers = onSnapshot(query(collection(db, 'users'), limit(200)), (snap) => {
-            state.allUsers = snap.docs.map((d) => d.data());
-            if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'users')) renderMainView(false);
-          });
-          unsubAdminAnns = onSnapshot(query(collection(db, 'announcements'), limit(50)), (snap) => {
-            state.allAnnouncements = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            if (state.view.name === 'admin' && state.adminSection === 'website') renderMainView(false);
-          });
+          unsubAdminUsers = onSnapshot(
+            query(collection(db, 'users'), limit(200)),
+            (snap) => {
+              state.allUsers = snap.docs.map((d) => d.data());
+              if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'users')) renderMainView(false);
+            },
+            () => {}
+          );
+          unsubAdminAnns = onSnapshot(
+            query(collection(db, 'announcements'), limit(50)),
+            (snap) => {
+              state.allAnnouncements = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+              if (state.view.name === 'admin' && state.adminSection === 'website') renderMainView(false);
+            },
+            () => {}
+          );
         }
-        unsubAdminRooms = onSnapshot(query(collection(db, 'chatRooms'), limit(100)), (snap) => {
-          state.allRooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-          if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'rooms')) renderMainView(false);
-        });
-        unsubAdminReports = onSnapshot(query(collection(db, 'reports'), limit(100)), (snap) => {
-          state.reports = snap.docs
-            .map((d) => ({ id: d.id, ...d.data() }))
-            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-          if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'moderation')) renderMainView(false);
-        });
+        unsubAdminRooms = onSnapshot(
+          query(collection(db, 'chatRooms'), limit(100)),
+          (snap) => {
+            state.allRooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'rooms')) renderMainView(false);
+          },
+          () => {}
+        );
+        unsubAdminReports = onSnapshot(
+          query(collection(db, 'reports'), limit(100)),
+          (snap) => {
+            state.reports = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+            if (state.view.name === 'admin' && (state.adminSection === 'overview' || state.adminSection === 'moderation')) renderMainView(false);
+          },
+          () => {}
+        );
       }
 
       function renderAdminView() {
@@ -5123,11 +5171,6 @@
                 <div><label class="label">Hero Headline</label><input id="ws-headline" class="input" required value="${esc(s.heroHeadline)}" /></div>
                 <div><label class="label">Hero Description</label><textarea id="ws-desc" class="textarea" rows="3" required>${esc(s.heroDescription)}</textarea></div>
                 <div><label class="label">Tagline</label><input id="ws-tagline" class="input" required value="${esc(s.tagline)}" /></div>
-                <label style="display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid rgba(255,96,122,0.3);background:rgba(255,96,122,0.06);padding:14px;">
-                  <div><div class="text-coral" style="font-size:14px;font-weight:600;">Maintenance Mode</div><div class="muted" style="font-size:12px;">Display maintenance notice to non-admin visitors</div></div>
-                  <input id="ws-maint" type="checkbox" ${s.maintenanceMode ? 'checked' : ''} style="accent-color:#FF607A;" />
-                </label>
-                <input id="ws-maint-msg" class="input" value="${esc(s.maintenanceMessage || '')}" placeholder="Maintenance notice message..." />
                 <button type="submit" class="btn-primary">Save &amp; Sync Website Settings</button>
               </form>
               <div style="display:flex;flex-direction:column;gap:20px;">
@@ -5176,16 +5219,8 @@
         const vp = document.getElementById('main-viewport');
         if (!vp) return;
         const v = state.view;
-        if (state.siteSettings.maintenanceMode && !isAdmin() && v.name !== 'admin') {
-          vp.innerHTML = `
-            <div class="container page-pad" style="max-width:520px;text-align:center;">
-              <div class="glass-panel" style="border-radius:24px;padding:40px;">
-                <span class="text-coral">${ico('alert', 40)}</span>
-                <h1 style="margin-top:16px;font-size:24px;font-weight:700;">Scheduled Maintenance</h1>
-                <p class="muted" style="margin-top:8px;font-size:14px;">${esc(state.siteSettings.maintenanceMessage)}</p>
-              </div>
-            </div>`;
-          return;
+        if (v.name !== 'profile') {
+          document.title = `${state.siteSettings.brandName || 'dcustranger'} — ${state.siteSettings.tagline || 'Meet. Chat. Connect.'}`;
         }
         if (v.name === 'home') {
           vp.innerHTML = renderHomeView();
@@ -5297,29 +5332,6 @@
           return;
         }
 
-        if (needsVerification()) {
-          root.innerHTML = `
-            <div class="modal-backdrop">
-              <div class="modal-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;">
-                  <span class="text-emerald">${ico('info', 22)}</span>
-                  <button type="button" data-action="logout" class="muted" style="font-size:12px;">Sign out</button>
-                </div>
-                <h2 style="margin-top:14px;font-size:22px;font-weight:700;">Verify your email</h2>
-                <p style="margin-top:8px;font-size:14px;color:#91A89D;line-height:1.55;">
-                  We sent a verification link to <strong style="color:#F4FFF9;">${esc(state.firebaseUser?.email)}</strong>. Verifying unlocks profile creation.
-                </p>
-                ${state.authError ? `<div class="alert-box error" style="margin-top:14px;">${esc(state.authError)}</div>` : ''}
-                ${state.authInfo ? `<div class="alert-box info" style="margin-top:14px;">${esc(state.authInfo)}</div>` : ''}
-                <div style="margin-top:20px;display:flex;flex-direction:column;gap:10px;">
-                  <button type="button" data-action="verify-refresh" class="btn-primary" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? 'Checking...' : "I've Verified — Continue"}</button>
-                  <button type="button" data-action="verify-resend" class="btn-secondary" ${state.authBusy ? 'disabled' : ''}>Resend Verification Email</button>
-                </div>
-              </div>
-            </div>`;
-          return;
-        }
-
         if (needsOnboarding()) {
           root.innerHTML = `
             <div class="modal-backdrop">
@@ -5404,7 +5416,7 @@
                     <div><label class="label">Session</label><input id="au-session" class="input" required maxlength="40" value="${esc(state.signupSession)}" placeholder="e.g. 2022-23" /></div>
                   </div>` : ''}
                 <div><label class="label">Email Address</label><input id="au-email" type="email" class="input" required value="${esc(state.authEmail)}" placeholder="you@example.com" /></div>
-                ${m !== 'reset' ? `<div><label class="label">Password</label><input id="au-password" type="password" class="input" required minLength="6" value="${esc(state.authPassword)}" placeholder="••••••••" /></div>` : ''}
+                ${m !== 'reset' ? `<div><label class="label">Password</label><div style="position:relative;"><input id="au-password" type="${state.authShowPassword ? 'text' : 'password'}" class="input" required minLength="6" value="${esc(state.authPassword)}" placeholder="••••••••" style="padding-right:64px;" /><button type="button" data-action="toggle-auth-password" class="muted" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12px;font-weight:600;">${state.authShowPassword ? 'Hide' : 'Show'}</button></div></div>` : ''}
                 ${state.authError ? `<div class="alert-box error">${esc(state.authError)}</div>` : ''}
                 ${state.authInfo ? `<div class="alert-box info">${esc(state.authInfo)}</div>` : ''}
                 <button type="submit" class="btn-primary" ${state.authBusy ? 'disabled' : ''}>${state.authBusy ? 'Please wait...' : m === 'login' ? 'Sign In' : m === 'register' ? 'Create Account' : 'Send Recovery Link'}</button>
@@ -5499,15 +5511,19 @@
           const chk = checkMessageSafety(next);
           if (!chk.ok) { pushToast(chk.reason || 'Invalid message.', 'error'); return; }
           if (activeRoom) {
-            await updateDoc(doc(db, 'chatRooms', activeRoom.id, 'messages', btn.dataset.id), { text: next.trim(), isEdited: true, updatedAt: serverTimestamp() });
-            state.editingMessageId = null; state.editingText = '';
+            try {
+              await updateDoc(doc(db, 'chatRooms', activeRoom.id, 'messages', btn.dataset.id), { text: next.trim(), isEdited: true, updatedAt: serverTimestamp() });
+              state.editingMessageId = null; state.editingText = '';
+            } catch (err) { pushToast(err.message || 'Could not edit message.', 'error'); }
           }
         }
         else if (act === 'delete-msg') {
           const activeRoom = getActiveRoom();
           if (activeRoom) {
-            await updateDoc(doc(db, 'chatRooms', activeRoom.id, 'messages', btn.dataset.id), { text: 'Message removed by author', isDeleted: true, updatedAt: serverTimestamp() });
-            pushToast('Message removed.', 'info');
+            try {
+              await updateDoc(doc(db, 'chatRooms', activeRoom.id, 'messages', btn.dataset.id), { text: 'Message removed by author', isDeleted: true, updatedAt: serverTimestamp() });
+              pushToast('Message removed.', 'info');
+            } catch (err) { pushToast(err.message || 'Could not remove message.', 'error'); }
           }
         }
         else if (act === 'report-msg') {
@@ -5521,11 +5537,16 @@
         else if (act === 'block-msg-user' || act === 'toggle-block') {
           const uid = btn.dataset.senderId || btn.dataset.uid;
           const blocked = getBlockedIds().has(uid);
-          if (blocked) { await unblockUser(uid); pushToast(`Unblocked ${btn.dataset.name || 'user'}.`, 'info'); }
-          else { await blockUser(uid, btn.dataset.username, btn.dataset.senderName || btn.dataset.name); pushToast(`Blocked ${btn.dataset.senderName || btn.dataset.name || 'user'}.`, 'info'); }
-          if (state.view.name === 'profile') renderMainView(false);
+          try {
+            if (blocked) { await unblockUser(uid); pushToast(`Unblocked ${btn.dataset.name || 'user'}.`, 'info'); }
+            else { await blockUser(uid, btn.dataset.username, btn.dataset.senderName || btn.dataset.name); pushToast(`Blocked ${btn.dataset.senderName || btn.dataset.name || 'user'}.`, 'info'); }
+            if (state.view.name === 'profile') renderMainView(false);
+          } catch (err) { pushToast(err.message || 'Could not update block status.', 'error'); }
         }
-        else if (act === 'unblock-user') { await unblockUser(btn.dataset.uid); pushToast('User unblocked.', 'info'); }
+        else if (act === 'unblock-user') {
+          try { await unblockUser(btn.dataset.uid); pushToast('User unblocked.', 'info'); }
+          catch (err) { pushToast(err.message || 'Could not unblock user.', 'error'); }
+        }
         else if (act === 'open-user-profile') navigateProfile(btn.dataset.username);
         else if (act === 'copy-profile') {
           const baseUrl = window.location.href.split('#')[0];
@@ -5546,58 +5567,56 @@
           renderMainView(false);
         }
         else if (act === 'set-settings-tab') { state.settingsTab = btn.dataset.tab; renderMainView(false); }
-        else if (act === 'set-theme') { await updatePreferences({ theme: btn.dataset.val }); renderMainView(false); }
-        else if (act === 'set-accent') { await updatePreferences({ accent: btn.dataset.val }); renderMainView(false); }
-        else if (act === 'logout') {
-          const p = getActiveParticipant();
-          if (state.firebaseUser && state.firebaseUser.emailVerified) {
-            await setDoc(doc(db, 'presence', state.firebaseUser.uid), { uid: state.firebaseUser.uid, displayName: p.displayName, username: p.username, status: 'offline', currentRoomId: '', lastSeen: serverTimestamp() }, { merge: true }).catch(() => {});
-          }
-          await signOut(auth);
-          state.authModalOpen = false;
+        else if (act === 'set-theme') {
+          try { await updatePreferences({ theme: btn.dataset.val }); renderMainView(false); }
+          catch (err) { pushToast(err.message || 'Could not update theme.', 'error'); }
+        }
+        else if (act === 'set-accent') {
+          try { await updatePreferences({ accent: btn.dataset.val }); renderMainView(false); }
+          catch (err) { pushToast(err.message || 'Could not update accent.', 'error'); }
+        }
+        else if (act === 'toggle-auth-password') {
+          state.authShowPassword = !state.authShowPassword;
           renderModal();
+        }
+        else if (act === 'logout') {
+          try {
+            const p = getActiveParticipant();
+            if (state.firebaseUser) {
+              await setDoc(doc(db, 'presence', state.firebaseUser.uid), { uid: state.firebaseUser.uid, displayName: p.displayName, username: p.username, status: 'offline', currentRoomId: '', lastSeen: serverTimestamp() }, { merge: true }).catch(() => {});
+            }
+            await signOut(auth);
+            state.authModalOpen = false;
+            renderModal();
+          } catch (err) { pushToast(err.message || 'Sign out failed.', 'error'); }
         }
         else if (act === 'google-signin') {
           state.authBusy = true; state.authError = ''; renderModal();
           try { await signInWithPopup(auth, googleProvider); state.authModalOpen = false; pushToast('Signed in with Google.', 'success'); }
-          catch (err) {
-            state.authError = err?.code === 'auth/unauthorized-domain'
-              ? `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains to use Google Sign-In here, or use Hidden Mode / Email.`
-              : (err?.message || 'Google sign-in failed.');
-          }
-          finally { state.authBusy = false; renderModal(); }
-        }
-        else if (act === 'verify-refresh') {
-          if (!auth.currentUser) return;
-          state.authBusy = true; state.authError = ''; renderModal();
-          try { await auth.currentUser.reload(); state.firebaseUser = auth.currentUser; if (!auth.currentUser.emailVerified) state.authInfo = 'Checked status — if you clicked the link, wait a moment and tap again.'; else startAccountListeners(auth.currentUser.uid, true); }
-          catch (err) { state.authError = err.message; }
-          finally { state.authBusy = false; renderModal(); }
-        }
-        else if (act === 'verify-resend') {
-          if (!auth.currentUser) return;
-          state.authBusy = true; renderModal();
-          try { await sendEmailVerification(auth.currentUser); state.authInfo = 'Verification email resent.'; }
-          catch (err) { state.authError = err.message; }
+          catch (err) { state.authError = formatAuthError(err); }
           finally { state.authBusy = false; renderModal(); }
         }
         else if (act === 'set-admin-section') { state.adminSection = btn.dataset.section; renderMainView(false); }
         else if (act === 'admin-toggle-suspend') {
-          const next = btn.dataset.status === 'suspended' ? 'active' : 'suspended';
-          const b = writeBatch(db);
-          b.update(doc(db, 'users', btn.dataset.uid), { accountStatus: next, updatedAt: serverTimestamp() });
-          b.update(doc(db, 'profiles', btn.dataset.uid), { accountStatus: next, updatedAt: serverTimestamp() });
-          await b.commit();
-          pushToast(`User @${btn.dataset.username} is now ${next}.`, 'success');
+          try {
+            const next = btn.dataset.status === 'suspended' ? 'active' : 'suspended';
+            const b = writeBatch(db);
+            b.update(doc(db, 'users', btn.dataset.uid), { accountStatus: next, updatedAt: serverTimestamp() });
+            b.update(doc(db, 'profiles', btn.dataset.uid), { accountStatus: next, updatedAt: serverTimestamp() });
+            await b.commit();
+            pushToast(`User @${btn.dataset.username} is now ${next}.`, 'success');
+          } catch (err) { pushToast(err.message || 'Could not update account status.', 'error'); }
         }
         else if (act === 'admin-toggle-mod') {
-          const next = btn.dataset.role === 'moderator' ? 'member' : 'moderator';
-          const b = writeBatch(db);
-          b.update(doc(db, 'users', btn.dataset.uid), { role: next, updatedAt: serverTimestamp() });
-          if (next === 'moderator') b.set(doc(db, 'admins', btn.dataset.uid), { uid: btn.dataset.uid, role: 'moderator', grantedBy: state.firebaseUser.uid, createdAt: serverTimestamp() });
-          else b.delete(doc(db, 'admins', btn.dataset.uid));
-          await b.commit();
-          pushToast(`Updated @${btn.dataset.username} role to ${next}.`, 'success');
+          try {
+            const next = btn.dataset.role === 'moderator' ? 'member' : 'moderator';
+            const b = writeBatch(db);
+            b.update(doc(db, 'users', btn.dataset.uid), { role: next, updatedAt: serverTimestamp() });
+            if (next === 'moderator') b.set(doc(db, 'admins', btn.dataset.uid), { uid: btn.dataset.uid, role: 'moderator', grantedBy: state.firebaseUser.uid, createdAt: serverTimestamp() });
+            else b.delete(doc(db, 'admins', btn.dataset.uid));
+            await b.commit();
+            pushToast(`Updated @${btn.dataset.username} role to ${next}.`, 'success');
+          } catch (err) { pushToast(err.message || 'Could not update user role.', 'error'); }
         }
         else if (act === 'admin-edit-room') {
           const r = state.allRooms.find((x) => x.id === btn.dataset.id);
@@ -5612,14 +5631,25 @@
           state.adminRoomForm = { name: '', desc: '', category: 'topic', language: 'English', campusName: '', session: '', minAge: 13, isPublic: true, retention: 168 };
           renderMainView(false);
         }
-        else if (act === 'admin-delete-room') { await deleteDoc(doc(db, 'chatRooms', btn.dataset.id)); pushToast('Room deleted.', 'info'); }
-        else if (act === 'admin-report-status') { await updateDoc(doc(db, 'reports', btn.dataset.id), { status: btn.dataset.status, reviewedBy: state.firebaseUser.uid, updatedAt: serverTimestamp() }); pushToast(`Report marked ${btn.dataset.status}.`, 'success'); }
-        else if (act === 'admin-remove-reported-msg') {
-          await updateDoc(doc(db, 'chatRooms', btn.dataset.room, 'messages', btn.dataset.msg), { text: 'Message removed by moderator', isDeleted: true, updatedAt: serverTimestamp() });
-          await updateDoc(doc(db, 'reports', btn.dataset.id), { status: 'resolved', moderatorNote: 'Message removed', reviewedBy: state.firebaseUser.uid, updatedAt: serverTimestamp() });
-          pushToast('Reported message removed.', 'success');
+        else if (act === 'admin-delete-room') {
+          try { await deleteDoc(doc(db, 'chatRooms', btn.dataset.id)); pushToast('Room deleted.', 'info'); }
+          catch (err) { pushToast(err.message || 'Could not delete room.', 'error'); }
         }
-        else if (act === 'admin-del-ann') { await deleteDoc(doc(db, 'announcements', btn.dataset.id)); pushToast('Announcement deleted.', 'info'); }
+        else if (act === 'admin-report-status') {
+          try { await updateDoc(doc(db, 'reports', btn.dataset.id), { status: btn.dataset.status, reviewedBy: state.firebaseUser.uid, updatedAt: serverTimestamp() }); pushToast(`Report marked ${btn.dataset.status}.`, 'success'); }
+          catch (err) { pushToast(err.message || 'Could not update report.', 'error'); }
+        }
+        else if (act === 'admin-remove-reported-msg') {
+          try {
+            await updateDoc(doc(db, 'chatRooms', btn.dataset.room, 'messages', btn.dataset.msg), { text: 'Message removed by moderator', isDeleted: true, updatedAt: serverTimestamp() });
+            await updateDoc(doc(db, 'reports', btn.dataset.id), { status: 'resolved', moderatorNote: 'Message removed', reviewedBy: state.firebaseUser.uid, updatedAt: serverTimestamp() });
+            pushToast('Reported message removed.', 'success');
+          } catch (err) { pushToast(err.message || 'Could not remove message.', 'error'); }
+        }
+        else if (act === 'admin-del-ann') {
+          try { await deleteDoc(doc(db, 'announcements', btn.dataset.id)); pushToast('Announcement deleted.', 'info'); }
+          catch (err) { pushToast(err.message || 'Could not delete announcement.', 'error'); }
+        }
       });
 
       document.addEventListener('input', (e) => {
@@ -5674,23 +5704,37 @@
         }
         if (el.dataset?.pref) {
           const k = el.dataset.pref;
-          if (k === 'browserNotifications' && el.checked && 'Notification' in window) {
-            const perm = await Notification.requestPermission();
-            if (perm !== 'granted') { el.checked = false; pushToast('Browser notification permission denied.', 'error'); return; }
+          try {
+            if (k === 'browserNotifications' && el.checked && 'Notification' in window) {
+              const perm = await Notification.requestPermission();
+              if (perm !== 'granted') { el.checked = false; pushToast('Browser notification permission denied.', 'error'); return; }
+            }
+            await updatePreferences({ [k]: el.checked });
+            pushToast('Preference saved.', 'success');
+          } catch (err) {
+            el.checked = !el.checked;
+            pushToast(err.message || 'Could not save preference.', 'error');
           }
-          await updatePreferences({ [k]: el.checked });
-          pushToast('Preference saved.', 'success');
         } else if (el.dataset?.action === 'toggle-profile-public') {
-          await updateMyProfile({ isPublic: el.checked });
-          pushToast(`Profile is now ${el.checked ? 'public' : 'private'}.`, 'success');
+          try {
+            await updateMyProfile({ isPublic: el.checked });
+            pushToast(`Profile is now ${el.checked ? 'public' : 'private'}.`, 'success');
+          } catch (err) {
+            el.checked = !el.checked;
+            pushToast(err.message || 'Could not update profile visibility.', 'error');
+          }
         } else if (el.id === 'set-lang') {
-          await updatePreferences({ language: el.value });
-          if (state.firebaseUser && state.userProfile) await updateMyProfile({ preferredLanguage: el.value });
-          pushToast('Language preference saved.', 'success');
+          try {
+            await updatePreferences({ language: el.value });
+            if (state.firebaseUser && state.userProfile) await updateMyProfile({ preferredLanguage: el.value });
+            pushToast('Language preference saved.', 'success');
+          } catch (err) { pushToast(err.message || 'Could not save language.', 'error'); }
         } else if (el.id === 'set-country') {
-          await updatePreferences({ country: el.value });
-          if (state.firebaseUser && state.userProfile) await updateMyProfile({ country: el.value });
-          pushToast('Country preference saved.', 'success');
+          try {
+            await updatePreferences({ country: el.value });
+            if (state.firebaseUser && state.userProfile) await updateMyProfile({ country: el.value });
+            pushToast('Country preference saved.', 'success');
+          } catch (err) { pushToast(err.message || 'Could not save country.', 'error'); }
         } else if (el.dataset?.upload === 'profile-avatar' || el.dataset?.upload === 'profile-cover') {
           const file = el.files?.[0];
           const kind = el.dataset.upload === 'profile-avatar' ? 'avatar' : 'cover';
@@ -5719,7 +5763,9 @@
           try {
             if (state.authMode === 'login') {
               await signInWithEmailAndPassword(auth, state.authEmail.trim(), state.authPassword);
-              state.authModalOpen = false; pushToast('Welcome back to dcustranger.', 'success');
+              state.authModalOpen = false;
+              state.authPassword = '';
+              pushToast('Welcome back to dcustranger.', 'success');
             } else if (state.authMode === 'register') {
               if (!state.authDisplayName.trim()) throw new Error('Please enter your display name.');
               if (!state.signupCampus.trim() || !state.signupSubject.trim() || !state.signupSession.trim()) {
@@ -5732,14 +5778,15 @@
               state.obSession = state.signupSession.trim();
               const cred = await createUserWithEmailAndPassword(auth, state.authEmail.trim(), state.authPassword);
               await updateProfile(cred.user, { displayName: state.obDisplayName.slice(0, 60) });
-              await sendEmailVerification(cred.user);
-              pushToast('Account created. Please check your inbox to verify your email.', 'info');
+              state.authModalOpen = false;
+              state.authPassword = '';
+              pushToast('Account created! Complete your profile setup to continue.', 'success');
             } else {
               await sendPasswordResetEmail(auth, state.authEmail.trim());
               state.authInfo = 'Password reset link sent to your email address.';
             }
           } catch (err) {
-            state.authError = err.message || 'Authentication failed.';
+            state.authError = formatAuthError(err);
           } finally { state.authBusy = false; renderModal(); }
         } else if (form.id === 'onboarding-form') {
           const dName = (document.getElementById('ob-name')?.value || state.obDisplayName || '').trim();
@@ -5749,8 +5796,8 @@
           const session = (document.getElementById('ob-session')?.value || state.obSession || '').trim();
           const birthRaw = (document.getElementById('ob-birth')?.value || state.obBirthYear || '').trim();
           const birthYear = parseInt(birthRaw, 10);
-          const country = document.getElementById('ob-country')?.value || state.obCountry;
-          const lang = document.getElementById('ob-lang')?.value || state.obLanguage;
+          const country = (document.getElementById('ob-country')?.value || state.obCountry || 'Bangladesh').slice(0, 80);
+          const lang = (document.getElementById('ob-lang')?.value || state.obLanguage || 'Bengali & English').slice(0, 60);
           const bio = (document.getElementById('ob-bio')?.value || state.obBio || '').trim();
           const isPublic = document.getElementById('ob-public')?.checked ?? state.obIsPublic;
 
@@ -5768,6 +5815,7 @@
           state.authBusy = true; state.authError = ''; renderModal();
           try {
             const fu = state.firebaseUser;
+            if (!fu) throw new Error('Please sign in again.');
             if (!dName) throw new Error('Please enter your Display Name.');
             if (!campus || !subject || !session) throw new Error('Please fill Campus Name, Subject, and Session.');
             if (!/^[a-z0-9_]{3,24}$/.test(uName)) throw new Error('Username must be 3–24 chars (a-z, 0-9, _).');
@@ -5780,14 +5828,15 @@
               uid: fu.uid, email: (fu.email || 'member@dcustranger.bd').slice(0, 254), displayName: dName.slice(0, 60),
               username: uName, birthYear, campusName: campus.slice(0, 120), subject: subject.slice(0, 100), session: session.slice(0, 40),
               isAdultVerified: age >= 18, role: 'member', accountStatus: 'active',
-              preferences: { theme: state.theme, accent: state.accent, soundEnabled: true, browserNotifications: false, messageNotifications: true, communityNotifications: true, language: lang, country, messagePermission: 'community' },
+              preferences: { theme: state.theme, accent: state.accent, soundEnabled: true, browserNotifications: false, messageNotifications: true, communityNotifications: true, language: lang.slice(0, 50), country, messagePermission: 'community' },
               createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
             });
             batch.set(doc(db, 'profiles', fu.uid), {
               uid: fu.uid, username: uName, displayName: dName.slice(0, 60), bio: bio.slice(0, 500),
               campusName: campus.slice(0, 120), subject: subject.slice(0, 100), session: session.slice(0, 40),
               avatarUrl: fu.photoURL || '', coverUrl: '', country, preferredLanguage: lang,
-              interests: ['Technology', 'Coffee & Adda'], isPublic, accountStatus: 'active',
+              interests: Array.isArray(state.obInterests) && state.obInterests.length ? state.obInterests.slice(0, 10) : ['Technology', 'Coffee & Adda'],
+              isPublic, accountStatus: 'active',
               createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
             });
             await batch.commit();
@@ -5820,18 +5869,27 @@
           finally { state.authBusy = false; renderModal(); }
         } else if (form.id === 'profile-edit-form') {
           try {
+            const nextUsername = (document.getElementById('pf-username').value || '').trim().toLowerCase();
+            const campus = (document.getElementById('pf-campus').value || '').trim();
+            const subject = (document.getElementById('pf-subject').value || '').trim();
+            const session = (document.getElementById('pf-session').value || '').trim();
+            if (!campus || !subject || !session) {
+              throw new Error('Campus Name, Subject, and Session are required.');
+            }
             await updateMyProfile({
               displayName: document.getElementById('pf-name').value,
-              username: document.getElementById('pf-username').value,
-              campusName: document.getElementById('pf-campus').value,
-              subject: document.getElementById('pf-subject').value,
-              session: document.getElementById('pf-session').value,
+              username: nextUsername,
+              campusName: campus,
+              subject,
+              session,
               country: document.getElementById('pf-country').value,
               preferredLanguage: document.getElementById('pf-lang').value,
               bio: document.getElementById('pf-bio').value,
               interests: state.profileForm.interests,
               isPublic: document.getElementById('pf-public').checked,
             });
+            state.view.username = nextUsername;
+            window.history.replaceState({}, '', `#/profile/${encodeURIComponent(nextUsername)}`);
             state.profileEditing = false;
             pushToast('Profile synchronized across all devices.', 'success');
             renderMainView(false);
@@ -5849,70 +5907,91 @@
           catch (err) { pushToast(err.message || 'Could not update password.', 'error'); }
         } else if (form.id === 'report-form') {
           const rt = state.reportTarget;
+          if (!rt) return;
           const reason = form.querySelector('input[name="report-reason"]:checked')?.value || 'other';
           const details = document.getElementById('report-details').value.trim();
           const ref = doc(collection(db, 'reports'));
-          await setDoc(ref, {
-            reporterId: getActiveParticipant().uid, targetType: rt.targetType, targetId: rt.targetId,
-            targetUserId: (rt.targetUserId || '').slice(0, 128), roomId: (rt.roomId || '').slice(0, 128),
-            reason, details: details.slice(0, 1000), contentSnapshot: (rt.contentSnapshot || '').slice(0, 1500),
-            status: 'pending', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-          });
-          state.reportTarget = null; renderModal();
-          pushToast('Report submitted confidentially for moderator review.', 'success');
+          try {
+            await setDoc(ref, {
+              reporterId: getActiveParticipant().uid, targetType: rt.targetType, targetId: rt.targetId,
+              targetUserId: (rt.targetUserId || '').slice(0, 128), roomId: (rt.roomId || '').slice(0, 128),
+              reason, details: details.slice(0, 1000), contentSnapshot: (rt.contentSnapshot || '').slice(0, 1500),
+              status: 'pending', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+            });
+            state.reportTarget = null; renderModal();
+            pushToast('Report submitted confidentially for moderator review.', 'success');
+          } catch (err) { pushToast(err.message || 'Could not submit report.', 'error'); }
         } else if (form.id === 'admin-room-form') {
-          const name = document.getElementById('ar-name').value.trim();
-          const desc = document.getElementById('ar-desc').value.trim();
+          const name = document.getElementById('ar-name').value.trim().slice(0, 80);
+          const desc = document.getElementById('ar-desc').value.trim().slice(0, 400);
           const cat = document.getElementById('ar-cat').value;
-          const lang = document.getElementById('ar-lang').value.trim();
+          const lang = (document.getElementById('ar-lang').value.trim() || 'English').slice(0, 50);
           const campus = document.getElementById('ar-campus').value.trim().slice(0, 120);
           const session = document.getElementById('ar-session').value.trim().slice(0, 40);
-          const minAge = Number(document.getElementById('ar-age').value);
-          const ret = Number(document.getElementById('ar-ret').value);
+          const minAge = Number(document.getElementById('ar-age').value) === 18 ? 18 : 13;
+          const rawRet = Number(document.getElementById('ar-ret').value);
+          const ret = Number.isFinite(rawRet) ? Math.max(0, Math.min(8760, Math.round(rawRet))) : 168;
           const isPub = document.getElementById('ar-public').checked;
-          const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
-          if (!slug) { pushToast('Enter a valid room name.', 'error'); return; }
-          if (state.adminEditingRoomId) {
-            await updateDoc(doc(db, 'chatRooms', state.adminEditingRoomId), { name, description: desc, category: cat, language: lang, campusName: campus, session, minAge, isPublic: isPub, retentionHours: ret, updatedAt: serverTimestamp() });
-            pushToast('Room updated.', 'success');
-          } else {
-            const roomId = `${slug}-${Date.now().toString(36).slice(-4)}`;
-            await setDoc(doc(db, 'chatRooms', roomId), {
-              name, slug, description: desc, category: cat, language: lang, campusName: campus, session,
-              coverImage: cat === 'bangladesh' ? GENERATED_ASSETS.roomDhaka : cat === 'worldwide' ? GENERATED_ASSETS.roomWorldwide : GENERATED_ASSETS.roomTech,
-              isPublic: isPub, minAge, createdBy: state.firebaseUser.uid, memberCount: 0, messageCount: 0,
-              retentionHours: ret, moderators: [state.firebaseUser.uid], status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-            });
-            pushToast('Community room created.', 'success');
-          }
-          state.adminEditingRoomId = null;
-          state.adminRoomForm = { name: '', desc: '', category: 'topic', language: 'English', campusName: '', session: '', minAge: 13, isPublic: true, retention: 168 };
-          renderMainView(false);
+          if (name.length < 2) { pushToast('Room name must be at least 2 characters.', 'error'); return; }
+          const rawSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+          const slug = rawSlug.length >= 2 ? rawSlug : `room-${Date.now().toString(36)}`;
+          try {
+            if (state.adminEditingRoomId) {
+              await updateDoc(doc(db, 'chatRooms', state.adminEditingRoomId), { name, description: desc, category: cat, language: lang, campusName: campus, session, minAge, isPublic: isPub, retentionHours: ret, updatedAt: serverTimestamp() });
+              pushToast('Room updated.', 'success');
+            } else {
+              const roomId = `${slug}-${Date.now().toString(36).slice(-4)}`;
+              await setDoc(doc(db, 'chatRooms', roomId), {
+                name, slug, description: desc, category: cat, language: lang, campusName: campus, session,
+                coverImage: cat === 'bangladesh' ? GENERATED_ASSETS.roomDhaka : cat === 'worldwide' ? GENERATED_ASSETS.roomWorldwide : GENERATED_ASSETS.roomTech,
+                isPublic: isPub, minAge, createdBy: state.firebaseUser.uid, memberCount: 0, messageCount: 0,
+                retentionHours: ret, moderators: [state.firebaseUser.uid], status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+              });
+              pushToast('Community room created.', 'success');
+            }
+            state.adminEditingRoomId = null;
+            state.adminRoomForm = { name: '', desc: '', category: 'topic', language: 'English', campusName: '', session: '', minAge: 13, isPublic: true, retention: 168 };
+            renderMainView(false);
+          } catch (err) { pushToast(err.message || 'Could not save room.', 'error'); }
         } else if (form.id === 'admin-site-form') {
-          await setDoc(doc(db, 'siteSettings', 'global'), {
-            brandName: 'dcustranger',
-            heroHeadline: document.getElementById('ws-headline').value.trim(),
-            heroDescription: document.getElementById('ws-desc').value.trim(),
-            tagline: document.getElementById('ws-tagline').value.trim(),
-            logoUrl: state.siteSettings.logoUrl || SITE_LOGO_URL,
-            maintenanceMode: document.getElementById('ws-maint').checked,
-            maintenanceMessage: document.getElementById('ws-maint-msg').value.trim(),
-            faqs: state.siteSettings.faqs,
-            guidelines: state.siteSettings.guidelines,
-            updatedBy: state.firebaseUser.uid,
-            updatedAt: serverTimestamp(),
-          });
-          pushToast('Website settings synchronized live across all devices.', 'success');
+          const heroHeadline = document.getElementById('ws-headline').value.trim();
+          const heroDescription = document.getElementById('ws-desc').value.trim();
+          const tagline = document.getElementById('ws-tagline').value.trim();
+          if (heroHeadline.length < 5 || heroHeadline.length > 160) { pushToast('Hero headline must be 5–160 characters.', 'error'); return; }
+          if (heroDescription.length < 10 || heroDescription.length > 500) { pushToast('Hero description must be 10–500 characters.', 'error'); return; }
+          if (tagline.length < 1 || tagline.length > 80) { pushToast('Tagline must be 1–80 characters.', 'error'); return; }
+          try {
+            await setDoc(doc(db, 'siteSettings', 'global'), {
+              brandName: 'dcustranger',
+              heroHeadline,
+              heroDescription,
+              tagline,
+              logoUrl: state.siteSettings.logoUrl || SITE_LOGO_URL,
+              maintenanceMode: false,
+              maintenanceMessage: '',
+              faqs: state.siteSettings.faqs,
+              guidelines: state.siteSettings.guidelines,
+              updatedBy: state.firebaseUser.uid,
+              updatedAt: serverTimestamp(),
+            });
+            pushToast('Website settings synchronized live across all devices.', 'success');
+          } catch (err) { pushToast(err.message || 'Could not save website settings.', 'error'); }
         } else if (form.id === 'admin-ann-form') {
-          const ref = doc(collection(db, 'announcements'));
-          await setDoc(ref, {
-            title: document.getElementById('ann-title').value.trim(),
-            body: document.getElementById('ann-body').value.trim(),
-            variant: document.getElementById('ann-variant').value,
-            isActive: true, createdBy: state.firebaseUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-          });
-          form.reset();
-          pushToast('Live announcement published to all visitors.', 'success');
+          const title = document.getElementById('ann-title').value.trim();
+          const body = document.getElementById('ann-body').value.trim();
+          if (title.length < 2 || title.length > 120) { pushToast('Announcement headline must be 2–120 characters.', 'error'); return; }
+          if (body.length < 2 || body.length > 600) { pushToast('Announcement message must be 2–600 characters.', 'error'); return; }
+          try {
+            const ref = doc(collection(db, 'announcements'));
+            await setDoc(ref, {
+              title,
+              body,
+              variant: document.getElementById('ann-variant').value,
+              isActive: true, createdBy: state.firebaseUser.uid, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+            });
+            form.reset();
+            pushToast('Live announcement published to all visitors.', 'success');
+          } catch (err) { pushToast(err.message || 'Could not publish announcement.', 'error'); }
         }
       });
 

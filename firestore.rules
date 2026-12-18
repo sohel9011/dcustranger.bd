@@ -11,10 +11,6 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
     }
@@ -40,8 +36,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerified() && (
-        request.auth.token.email == 'sohel901190@gmail.com' ||
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true && request.auth.token.email == 'sohel901190@gmail.com') ||
         (
           exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
           get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'admin'
@@ -51,14 +47,14 @@ service cloud.firestore {
 
     function isModeratorOrAdmin() {
       return isAdmin() || (
-        isVerified() &&
+        isSignedIn() &&
         exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in ['admin', 'moderator']
       );
     }
 
     function isActiveUser() {
-      return isVerified() && (
+      return isSignedIn() && (
         !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.accountStatus == 'active'
       );
@@ -327,14 +323,14 @@ service cloud.firestore {
     match /users/{uid} {
       allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(uid) && isVerified() && isOwner(uid) &&
+      allow create: if isValidId(uid) && isOwner(uid) &&
         isValidUserAccount(incoming()) &&
         incoming().uid == uid &&
         incoming().role == 'member' &&
         incoming().accountStatus == 'active' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isValidId(uid) && isVerified() && isValidUserAccount(incoming()) && (
+      allow update: if isValidId(uid) && isSignedIn() && isValidUserAccount(incoming()) && (
         isAdmin() ||
         (
           isOwner(uid) &&
@@ -353,7 +349,7 @@ service cloud.firestore {
         allow get: if isValidId(uid) && isValidId(roomId) && (isOwner(uid) || isAdmin());
         allow list: if isValidId(uid) && (isOwner(uid) || isAdmin());
         allow create: if isValidId(uid) && isValidId(roomId) &&
-          isVerified() && isOwner(uid) &&
+          isOwner(uid) &&
           isValidRoomBookmark(incoming()) &&
           incoming().uid == uid &&
           incoming().roomId == roomId &&
@@ -361,7 +357,7 @@ service cloud.firestore {
           exists(/databases/$(database)/documents/chatRooms/$(roomId));
         allow update: if false;
         allow delete: if isValidId(uid) && isValidId(roomId) && (
-          (isVerified() && isOwner(uid)) || isAdmin()
+          isOwner(uid) || isAdmin()
         );
       }
     }
@@ -370,13 +366,13 @@ service cloud.firestore {
     match /profiles/{uid} {
       allow get: if isValidId(uid) && (existing().isPublic == true || isOwner(uid) || isModeratorOrAdmin());
       allow list: if existing().isPublic == true || (isSignedIn() && existing().uid == request.auth.uid) || isModeratorOrAdmin();
-      allow create: if isValidId(uid) && isVerified() && isOwner(uid) &&
+      allow create: if isValidId(uid) && isOwner(uid) &&
         isValidUserProfile(incoming()) &&
         incoming().uid == uid &&
         incoming().accountStatus == 'active' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
-      allow update: if isValidId(uid) && isVerified() && isValidUserProfile(incoming()) && (
+      allow update: if isValidId(uid) && isSignedIn() && isValidUserProfile(incoming()) && (
         isAdmin() ||
         (
           isOwner(uid) &&
@@ -394,14 +390,14 @@ service cloud.firestore {
     match /usernames/{username} {
       allow get: if isValidUsername(username);
       allow list: if isAdmin();
-      allow create: if isValidUsername(username) && isVerified() &&
+      allow create: if isValidUsername(username) && isSignedIn() &&
         isValidUsernameClaim(incoming()) &&
         incoming().uid == request.auth.uid &&
         incoming().username == username &&
         incoming().createdAt == request.time &&
         !exists(/databases/$(database)/documents/usernames/$(username));
       allow update: if false;
-      allow delete: if isValidUsername(username) && isVerified() && (existing().uid == request.auth.uid || isAdmin());
+      allow delete: if isValidUsername(username) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
     }
 
     // 4. Admins & Moderators Registry
@@ -412,7 +408,7 @@ service cloud.firestore {
       allow delete: if isValidId(uid) && isAdmin();
     }
 
-    // 5. Community Chat Rooms & Subcollections (Supports Verified Members + Hidden Guests in Youth-Safe Public Rooms)
+    // 5. Community Chat Rooms & Subcollections (Supports Signed-in Members + Hidden Guests in Youth-Safe Public Rooms)
     match /chatRooms/{roomId} {
       allow get: if isValidId(roomId) && (existing().isPublic == true || isModeratorOrAdmin());
       allow list: if existing().isPublic == true || isModeratorOrAdmin();
@@ -433,17 +429,17 @@ service cloud.firestore {
       );
       allow delete: if isValidId(roomId) && isAdmin();
 
-      // Messages subcollection (Verified room members OR hidden guests in public youth-safe rooms)
+      // Messages subcollection (Signed-in room members OR hidden guests in public youth-safe rooms)
       match /messages/{messageId} {
         allow get: if isValidId(roomId) && isValidId(messageId) && (
           isModeratorOrAdmin() ||
           isPublicYouthRoom(roomId) ||
-          (isVerified() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+          (isSignedIn() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
         );
         allow list: if isValidId(roomId) && (
           isModeratorOrAdmin() ||
           (existing().roomId == roomId && isPublicYouthRoom(roomId)) ||
-          (isVerified() && existing().roomId == roomId && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+          (isSignedIn() && existing().roomId == roomId && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
         );
         allow create: if isValidId(roomId) && isValidId(messageId) &&
           isValidChatMessage(incoming()) &&
@@ -465,7 +461,7 @@ service cloud.firestore {
               exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(incoming().senderId))
             )
           );
-        allow update: if isValidId(roomId) && isValidId(messageId) && isVerified() &&
+        allow update: if isValidId(roomId) && isValidId(messageId) && isSignedIn() &&
           isValidChatMessage(incoming()) && (
             isModeratorOrAdmin() ||
             (
@@ -484,8 +480,8 @@ service cloud.firestore {
 
       // Room members subcollection
       match /members/{uid} {
-        allow get: if isValidId(roomId) && isValidId(uid) && (isVerified() || isPublicYouthRoom(roomId));
-        allow list: if isValidId(roomId) && existing().roomId == roomId && (isVerified() || isPublicYouthRoom(roomId));
+        allow get: if isValidId(roomId) && isValidId(uid) && (isSignedIn() || isPublicYouthRoom(roomId));
+        allow list: if isValidId(roomId) && existing().roomId == roomId && (isSignedIn() || isPublicYouthRoom(roomId));
         allow create: if isValidId(roomId) && isValidId(uid) &&
           isValidRoomMember(incoming()) &&
           incoming().uid == uid &&
@@ -509,17 +505,17 @@ service cloud.firestore {
             (isPublicYouthRoom(roomId) && isGuestId(uid))
           );
         allow delete: if isValidId(roomId) && isValidId(uid) && (
-          (isVerified() && (isOwner(uid) || isModeratorOrAdmin())) ||
+          (isSignedIn() && (isOwner(uid) || isModeratorOrAdmin())) ||
           (isPublicYouthRoom(roomId) && isGuestId(uid))
         );
       }
 
       // Typing status subcollection
       match /typing/{uid} {
-        allow get: if isValidId(roomId) && isValidId(uid) && (isVerified() || isPublicYouthRoom(roomId));
+        allow get: if isValidId(roomId) && isValidId(uid) && (isSignedIn() || isPublicYouthRoom(roomId));
         allow list: if isValidId(roomId) && (
           isPublicYouthRoom(roomId) ||
-          (isVerified() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+          (isSignedIn() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
         );
         allow create, update: if isValidId(roomId) && isValidId(uid) &&
           isValidTypingStatus(incoming()) &&
@@ -530,7 +526,7 @@ service cloud.firestore {
             (isPublicYouthRoom(roomId) && isGuestId(uid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(uid)))
           );
         allow delete: if isValidId(roomId) && isValidId(uid) && (
-          (isVerified() && (isOwner(uid) || isModeratorOrAdmin())) ||
+          (isSignedIn() && (isOwner(uid) || isModeratorOrAdmin())) ||
           (isPublicYouthRoom(roomId) && isGuestId(uid))
         );
       }
@@ -539,11 +535,11 @@ service cloud.firestore {
       match /voicePeers/{uid} {
         allow get: if isValidId(roomId) && isValidId(uid) && (
           isPublicYouthRoom(roomId) ||
-          (isVerified() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+          (isSignedIn() && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
         );
         allow list: if isValidId(roomId) && (
           (existing().roomId == roomId && isPublicYouthRoom(roomId)) ||
-          (isVerified() && existing().roomId == roomId && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+          (isSignedIn() && existing().roomId == roomId && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
         );
         allow create: if isValidId(roomId) && isValidId(uid) &&
           isValidVoicePeer(incoming()) &&
@@ -568,7 +564,7 @@ service cloud.firestore {
             (isPublicYouthRoom(roomId) && isGuestId(uid) && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(uid)))
           );
         allow delete: if isValidId(roomId) && isValidId(uid) && (
-          (isVerified() && (isOwner(uid) || isModeratorOrAdmin())) ||
+          (isSignedIn() && (isOwner(uid) || isModeratorOrAdmin())) ||
           (isPublicYouthRoom(roomId) && isGuestId(uid))
         );
       }
@@ -577,11 +573,11 @@ service cloud.firestore {
       match /voiceSignals/{signalId} {
         allow get: if isValidId(roomId) && isValidId(signalId) && (
           isPublicYouthRoom(roomId) ||
-          (isVerified() && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid))
+          (isSignedIn() && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid))
         );
         allow list: if isValidId(roomId) && (
           (existing().toUid != '' && isPublicYouthRoom(roomId)) ||
-          (isVerified() && existing().toUid == request.auth.uid && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
+          (isSignedIn() && existing().toUid == request.auth.uid && exists(/databases/$(database)/documents/chatRooms/$(roomId)/members/$(request.auth.uid)))
         );
         allow create: if isValidId(roomId) && isValidId(signalId) &&
           isValidVoiceSignal(incoming()) &&
@@ -594,7 +590,7 @@ service cloud.firestore {
           );
         allow update: if false;
         allow delete: if isValidId(roomId) && isValidId(signalId) && (
-          (isVerified() && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid || isModeratorOrAdmin())) ||
+          (isSignedIn() && (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid || isModeratorOrAdmin())) ||
           (isPublicYouthRoom(roomId) && (isGuestId(existing().toUid) || isGuestId(existing().fromUid)))
         );
       }
@@ -609,32 +605,31 @@ service cloud.firestore {
         incoming().uid == uid &&
         incoming().lastSeen == request.time &&
         (
-          (isVerified() && isOwner(uid)) ||
+          isOwner(uid) ||
           isGuestId(uid)
         );
       allow delete: if isValidId(uid) && (
-        (isVerified() && (isOwner(uid) || isAdmin())) ||
-        isGuestId(uid)
+        isOwner(uid) || isAdmin() || isGuestId(uid)
       );
     }
 
     // 7. User Blocklist (Strictly private to blocker or admin)
     match /blocks/{blockId} {
-      allow get: if isValidId(blockId) && isVerified() && (existing().blockerId == request.auth.uid || isAdmin());
-      allow list: if isVerified() && (existing().blockerId == request.auth.uid || isAdmin());
-      allow create: if isValidId(blockId) && isVerified() &&
+      allow get: if isValidId(blockId) && isSignedIn() && (existing().blockerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().blockerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(blockId) && isSignedIn() &&
         isValidBlock(incoming()) &&
         incoming().blockerId == request.auth.uid &&
         incoming().blockedId != request.auth.uid &&
         incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(blockId) && isVerified() && (existing().blockerId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(blockId) && isSignedIn() && (existing().blockerId == request.auth.uid || isAdmin());
     }
 
     // 8. Private Moderation Reports
     match /reports/{reportId} {
-      allow get: if isValidId(reportId) && isVerified() && (existing().reporterId == request.auth.uid || isModeratorOrAdmin());
-      allow list: if isVerified() && (existing().reporterId == request.auth.uid || isModeratorOrAdmin());
+      allow get: if isValidId(reportId) && isSignedIn() && (existing().reporterId == request.auth.uid || isModeratorOrAdmin());
+      allow list: if isSignedIn() && (existing().reporterId == request.auth.uid || isModeratorOrAdmin());
       allow create: if isValidId(reportId) &&
         isValidReport(incoming()) &&
         incoming().status == 'pending' &&
@@ -687,18 +682,18 @@ service cloud.firestore {
 
     // 11. User Notifications
     match /notifications/{notificationId} {
-      allow get: if isValidId(notificationId) && isVerified() && (existing().recipientId == request.auth.uid || isAdmin());
-      allow list: if isVerified() && (existing().recipientId == request.auth.uid || isAdmin());
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().recipientId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().recipientId == request.auth.uid || isAdmin());
       allow create: if isValidId(notificationId) && isAdmin() &&
         isValidNotification(incoming()) &&
         incoming().createdAt == request.time;
-      allow update: if isValidId(notificationId) && isVerified() &&
+      allow update: if isValidId(notificationId) && isSignedIn() &&
         isValidNotification(incoming()) &&
         existing().recipientId == request.auth.uid &&
         incoming().recipientId == existing().recipientId &&
         incoming().createdAt == existing().createdAt &&
         incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
-      allow delete: if isValidId(notificationId) && isVerified() && (existing().recipientId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(notificationId) && isSignedIn() && (existing().recipientId == request.auth.uid || isAdmin());
     }
   }
 }

@@ -83,8 +83,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
   const [wsDesc, setWsDesc] = useState(siteSettings.heroDescription);
   const [wsTagline, setWsTagline] = useState(siteSettings.tagline);
   const [wsLogo, setWsLogo] = useState(siteSettings.logoUrl || '');
-  const [wsMaint, setWsMaint] = useState(siteSettings.maintenanceMode);
-  const [wsMaintMsg, setWsMaintMsg] = useState(siteSettings.maintenanceMessage || '');
   const [wsFaqs, setWsFaqs] = useState<FAQItem[]>(siteSettings.faqs);
   const [wsGuidelines, setWsGuidelines] = useState<string[]>(siteSettings.guidelines);
   const [savingSite, setSavingSite] = useState(false);
@@ -94,8 +92,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
     setWsDesc(siteSettings.heroDescription);
     setWsTagline(siteSettings.tagline);
     setWsLogo(siteSettings.logoUrl || '');
-    setWsMaint(siteSettings.maintenanceMode);
-    setWsMaintMsg(siteSettings.maintenanceMessage || '');
     setWsFaqs(siteSettings.faqs);
     setWsGuidelines(siteSettings.guidelines);
   }, [siteSettings]);
@@ -378,8 +374,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
         heroHeadline: wsHeadline.trim().slice(0, 160),
         heroDescription: wsDesc.trim().slice(0, 500),
         logoUrl: wsLogo.slice(0, 300000),
-        maintenanceMode: wsMaint,
-        maintenanceMessage: wsMaintMsg.trim().slice(0, 300),
+        maintenanceMode: false,
+        maintenanceMessage: '',
         faqs: wsFaqs.slice(0, 20),
         guidelines: wsGuidelines.slice(0, 15),
         updatedBy: firebaseUser.uid,
@@ -863,31 +859,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
                 />
               </div>
             </div>
-
-            <label className="flex items-center justify-between rounded-xl border border-[#FF607A]/30 bg-[#FF607A]/5 p-4 cursor-pointer">
-              <div>
-                <div className="text-sm font-semibold text-[#FF607A]">Maintenance Mode</div>
-                <div className="text-xs text-[#91A89D]">
-                  Display a sitewide maintenance notice to non-admin visitors
-                </div>
-              </div>
-              <input
-                type="checkbox"
-                checked={wsMaint}
-                onChange={(e) => setWsMaint(e.target.checked)}
-                className="h-4 w-4 accent-[#FF607A]"
-              />
-            </label>
-
-            {wsMaint && (
-              <input
-                type="text"
-                value={wsMaintMsg}
-                onChange={(e) => setWsMaintMsg(e.target.value)}
-                placeholder="Maintenance notice message..."
-                className="w-full rounded-xl border border-white/10 bg-[#061510] px-3.5 py-2.5 text-sm text-[#F4FFF9]"
-              />
-            )}
 
             <div className="pt-3 border-t border-white/10 space-y-3">
               <div className="flex items-center justify-between">

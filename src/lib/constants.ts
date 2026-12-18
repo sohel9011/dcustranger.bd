@@ -32,12 +32,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     {
       question: 'How does dcustranger keep conversations safe?',
       answer:
-        'Every account requires email verification, rooms follow strict age-appropriate access rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
+        'Accounts are secured with Firebase authentication, rooms follow strict age-appropriate access rules, and our moderation team reviews user reports around the clock. You can also block any user or report messages in one click.',
     },
     {
       question: 'Can I share my profile with friends outside dcustranger?',
       answer:
-        'Yes. Every verified member receives a unique shareable URL at dcustranger.bd/profile/username. You can keep your profile public or switch it to private at any time in Settings.',
+        'Yes. Every registered member receives a unique shareable URL at dcustranger.bd/profile/username. You can keep your profile public or switch it to private at any time in Settings.',
     },
     {
       question: 'Do my profile, messages, and theme preferences sync across devices?',

@@ -9,7 +9,6 @@ import {
   EyeOff,
   GraduationCap,
   Loader2,
-  MailCheck,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -52,15 +51,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     firebaseUser,
     userProfile,
     siteSettings,
-    needsVerification,
     needsOnboarding,
     needsAcademicDetails,
     signInWithGoogle,
     signInWithEmail,
     registerWithEmail,
     sendPasswordReset,
-    resendVerificationEmail,
-    refreshAuthUser,
     logout,
     checkUsernameAvailable,
     completeOnboarding,
@@ -150,7 +146,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return () => clearTimeout(t);
   }, [obUsername, needsOnboarding, checkUsernameAvailable]);
 
-  if (!open && !needsVerification && !needsOnboarding && !needsAcademicDetails) return null;
+  if (!open && !needsOnboarding && !needsAcademicDetails) return null;
 
   const formatAuthError = (err: unknown): string => {
     const code = (err as { code?: string })?.code || '';
@@ -158,7 +154,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (code === 'auth/operation-not-allowed') {
       return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). You can use Google Sign-In immediately or enable Email/Password in Firebase Console.';
     }
-    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
+    if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
       return 'Incorrect email or password.';
     }
     if (code === 'auth/email-already-in-use') {
@@ -167,8 +163,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     if (code === 'auth/weak-password') {
       return 'Password must be at least 6 characters.';
     }
+    if (code === 'auth/invalid-email') {
+      return 'Please enter a valid email address.';
+    }
+    if (code === 'auth/too-many-requests') {
+      return 'Too many attempts. Please wait a moment and try again.';
+    }
     if (code === 'auth/popup-closed-by-user') {
       return 'Sign-in popup was closed before completing.';
+    }
+    if (code === 'auth/network-request-failed') {
+      return 'Network error. Please check your internet connection and try again.';
     }
     return msg;
   };
@@ -221,7 +226,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setObSubject(signupSubject.trim());
         setObSession(signupSession.trim());
         await registerWithEmail(email, password, displayName);
-        pushToast('Account created. Please check your inbox to verify your email.', 'info');
+        pushToast('Account created! Complete your profile setup to continue.', 'success');
+        onClose();
       } else {
         await sendPasswordReset(email);
         setInfoMsg('Password reset link sent to your email address.');
@@ -325,84 +331,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setBusy(false);
     }
   };
-
-  // Step A: Email verification gate
-  if (needsVerification) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#081C16] p-7 text-[#F4FFF9] shadow-2xl">
-          <div className="flex items-center justify-between">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#20C997]/15 text-[#20C997]">
-              <MailCheck className="h-5 w-5" />
-            </div>
-            <button
-              type="button"
-              onClick={() => logout()}
-              className="text-xs font-medium text-[#91A89D] hover:text-[#F4FFF9]"
-            >
-              Sign out
-            </button>
-          </div>
-          <h2 className="mt-4 font-display text-2xl font-semibold">Verify your email</h2>
-          <p className="mt-2 text-sm text-[#91A89D] leading-relaxed">
-            We sent a verification link to <strong className="text-[#F4FFF9]">{firebaseUser?.email}</strong>.
-            Verifying your account keeps community rooms protected and unlocks profile creation.
-          </p>
-          {errorMsg && (
-            <div className="mt-4 rounded-xl border border-[#FF607A]/30 bg-[#FF607A]/10 p-3 text-xs text-[#FF607A]">
-              {errorMsg}
-            </div>
-          )}
-          {infoMsg && (
-            <div className="mt-4 rounded-xl border border-[#20C997]/30 bg-[#20C997]/10 p-3 text-xs text-[#20C997]">
-              {infoMsg}
-            </div>
-          )}
-          <div className="mt-6 flex flex-col gap-3">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setErrorMsg('');
-                try {
-                  await refreshAuthUser();
-                  if (!firebaseUser?.emailVerified) {
-                    setInfoMsg('Checked status — if you clicked the link, wait a moment and tap again.');
-                  }
-                } catch (err) {
-                  setErrorMsg((err as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="w-full rounded-xl bg-[#20C997] py-2.5 text-sm font-semibold text-[#061510] hover:bg-[#1bb587] transition-colors"
-            >
-              {busy ? 'Checking...' : "I've Verified — Continue"}
-            </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  await resendVerificationEmail();
-                  setInfoMsg('Verification email resent.');
-                } catch (err) {
-                  setErrorMsg((err as Error).message);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="w-full rounded-xl border border-white/10 py-2.5 text-sm font-medium text-[#F4FFF9] hover:bg-white/5 transition-colors"
-            >
-              Resend Verification Email
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   // Step B: Mandatory Profile Setup Wizard
   if (needsOnboarding) {

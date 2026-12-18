@@ -272,7 +272,9 @@ export const ChatView: React.FC<ChatViewProps> = ({
           lastReadAt: serverTimestamp(),
         }).catch(() => {});
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, `chatRooms/${selectedRoomId}/messages`)
+      (err) => {
+        console.warn('Room messages listener error:', err);
+      }
     );
 
     const unsubMembers = onSnapshot(

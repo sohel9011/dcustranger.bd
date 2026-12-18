@@ -2,7 +2,6 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
-  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -175,8 +174,6 @@ interface AppContextValue {
   signInWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
-  resendVerificationEmail: () => Promise<void>;
-  refreshAuthUser: () => Promise<void>;
   changePassword: (newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   checkUsernameAvailable: (username: string) => Promise<boolean>;
@@ -277,7 +274,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const uid = firebaseUser?.uid || null;
-  const emailVerified = !!firebaseUser?.emailVerified;
 
   // 2. Public Site Settings listener
   useEffect(() => {
@@ -290,6 +286,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setSiteSettings({
             ...DEFAULT_SITE_SETTINGS,
             ...data,
+            maintenanceMode: false,
             logoUrl: data.logoUrl || DEFAULT_SITE_SETTINGS.logoUrl,
             faqs: Array.isArray(data.faqs) ? data.faqs : DEFAULT_SITE_SETTINGS.faqs,
             guidelines: Array.isArray(data.guidelines)
@@ -297,7 +294,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : DEFAULT_SITE_SETTINGS.guidelines,
           });
         } else {
-          setSiteSettings(DEFAULT_SITE_SETTINGS);
+          setSiteSettings({ ...DEFAULT_SITE_SETTINGS, maintenanceMode: false });
         }
       },
       (err) => {
@@ -403,7 +400,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (err) => {
         gotUser = true;
         maybeDone();
-        handleFirestoreError(err, OperationType.GET, `users/${uid}`);
+        console.warn('User account listener error:', err);
       }
     );
 
@@ -417,7 +414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       (err) => {
         gotProfile = true;
         maybeDone();
-        handleFirestoreError(err, OperationType.GET, `profiles/${uid}`);
+        console.warn('User profile listener error:', err);
       }
     );
 
@@ -438,29 +435,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     );
 
-    let unsubBlocks = () => {};
-    let unsubNotifs = () => {};
+    const unsubBlocks = onSnapshot(
+      query(collection(db, 'blocks'), where('blockerId', '==', uid), limit(100)),
+      (snap) => {
+        setBlocks(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<UserBlock, 'id'>) })));
+      },
+      (err) => console.warn('Blocks listener error:', err)
+    );
 
-    if (emailVerified) {
-      unsubBlocks = onSnapshot(
-        query(collection(db, 'blocks'), where('blockerId', '==', uid), limit(100)),
-        (snap) => {
-          setBlocks(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<UserBlock, 'id'>) })));
-        },
-        (err) => console.warn('Blocks listener error:', err)
-      );
-
-      unsubNotifs = onSnapshot(
-        query(collection(db, 'notifications'), where('recipientId', '==', uid), limit(30)),
-        (snap) => {
-          const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<UserNotification, 'id'>) }))
-            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
-          setNotifications(list);
-        },
-        (err) => console.warn('Notifications listener error:', err)
-      );
-    }
+    const unsubNotifs = onSnapshot(
+      query(collection(db, 'notifications'), where('recipientId', '==', uid), limit(30)),
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<UserNotification, 'id'>) }))
+          .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+        setNotifications(list);
+      },
+      (err) => console.warn('Notifications listener error:', err)
+    );
 
     return () => {
       unsubUser();
@@ -469,11 +461,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubBlocks();
       unsubNotifs();
     };
-  }, [authReady, uid, emailVerified]);
+  }, [authReady, uid]);
 
-  // Unified active participant (Verified Member OR Hidden Guest)
+  // Unified active participant (Signed-in Member OR Hidden Guest)
   const activeParticipant: ActiveParticipant = useMemo(() => {
-    if (firebaseUser && emailVerified && userProfile && userAccount) {
+    if (firebaseUser && userProfile && userAccount) {
       return {
         uid: firebaseUser.uid,
         displayName: userProfile.displayName,
@@ -495,7 +487,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isGuest: true,
       preferences: guestSession.preferences,
     };
-  }, [firebaseUser, emailVerified, userProfile, userAccount, guestSession]);
+  }, [firebaseUser, userProfile, userAccount, guestSession]);
 
   // 7. Real-Time Presence Heartbeat for BOTH verified members and hidden guests
   useEffect(() => {
@@ -570,21 +562,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [localTheme, localAccent]);
 
   const isAdmin = useMemo(() => {
-    if (!firebaseUser || !firebaseUser.emailVerified) return false;
-    if (firebaseUser.email === ADMIN_BOOTSTRAP_EMAIL) return true;
+    if (!firebaseUser) return false;
+    if (firebaseUser.email === ADMIN_BOOTSTRAP_EMAIL && firebaseUser.emailVerified) return true;
     return hasAdminDoc && adminDocRole === 'admin';
   }, [firebaseUser, hasAdminDoc, adminDocRole]);
 
   const isModerator = useMemo(() => {
     if (isAdmin) return true;
-    return !!firebaseUser?.emailVerified && hasAdminDoc && adminDocRole === 'moderator';
+    return !!firebaseUser && hasAdminDoc && adminDocRole === 'moderator';
   }, [isAdmin, firebaseUser, hasAdminDoc, adminDocRole]);
 
-  const needsVerification = !!firebaseUser && !firebaseUser.emailVerified;
-  const needsOnboarding = !!firebaseUser && firebaseUser.emailVerified && !accountLoading && !userProfile;
+  const needsVerification = false;
+  const needsOnboarding = !!firebaseUser && !accountLoading && !userProfile;
   const needsAcademicDetails =
     !!firebaseUser &&
-    firebaseUser.emailVerified &&
     !accountLoading &&
     !!userProfile &&
     (!userProfile.campusName?.trim() || !userProfile.subject?.trim() || !userProfile.session?.trim());
@@ -619,22 +610,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const registerWithEmail = async (email: string, password: string, displayName: string) => {
     const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
     await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 60) });
-    await sendEmailVerification(cred.user);
   };
 
   const sendPasswordReset = async (email: string) => {
     await sendPasswordResetEmail(auth, email.trim());
-  };
-
-  const resendVerificationEmail = async () => {
-    if (!auth.currentUser) return;
-    await sendEmailVerification(auth.currentUser);
-  };
-
-  const refreshAuthUser = async () => {
-    if (!auth.currentUser) return;
-    await auth.currentUser.reload();
-    setFirebaseUser(auth.currentUser ? ({ ...auth.currentUser } as User) : null);
   };
 
   const changePassword = async (newPassword: string) => {
@@ -643,7 +622,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = async () => {
-    if (uid && emailVerified) {
+    if (uid) {
       await setDoc(
         doc(db, 'presence', uid),
         {
@@ -778,6 +757,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const nextDisplayName = (updates.displayName ?? userProfile.displayName).trim().slice(0, 60);
+    if (!nextDisplayName) throw new Error('Display name cannot be empty.');
     const nextCountry = (updates.country ?? userProfile.country).trim().slice(0, 80);
     const nextLang = (updates.preferredLanguage ?? userProfile.preferredLanguage).trim().slice(0, 60);
     const nextCampus = (updates.campusName ?? userProfile.campusName ?? '').trim().slice(0, 120);
@@ -830,17 +810,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (prefs.theme) setLocalTheme(prefs.theme);
     if (prefs.accent) setLocalAccent(prefs.accent);
 
+    const sanitized: Partial<UserPreferences> = { ...prefs };
+    if (typeof sanitized.language === 'string') sanitized.language = sanitized.language.slice(0, 50);
+    if (typeof sanitized.country === 'string') sanitized.country = sanitized.country.slice(0, 80);
+
     if (!firebaseUser || !userAccount) {
       persistGuestSession((prev) => ({
         ...prev,
-        preferences: { ...prev.preferences, ...prefs },
+        preferences: { ...prev.preferences, ...sanitized },
       }));
       return;
     }
 
     const merged: UserPreferences = {
       ...userAccount.preferences,
-      ...prefs,
+      ...sanitized,
     };
 
     try {
@@ -956,8 +940,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         signInWithEmail,
         registerWithEmail,
         sendPasswordReset,
-        resendVerificationEmail,
-        refreshAuthUser,
         changePassword,
         logout,
         checkUsernameAvailable,

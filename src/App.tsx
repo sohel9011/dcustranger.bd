@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  AlertTriangle,
   Compass,
   Home,
   Megaphone,
@@ -103,10 +102,6 @@ const AppShell: React.FC = () => {
   );
 
   const activeAnnouncement = announcements.find((a) => !dismissedAnnIds.includes(a.id));
-
-  // Maintenance gate for non-admin visitors
-  const showMaintenanceGate =
-    siteSettings.maintenanceMode && !isAdmin && view.name !== 'admin';
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F5FAF7] text-[#061510] dark:bg-[#061510] dark:text-[#F4FFF9] relative overflow-x-hidden pb-16 md:pb-0">
@@ -244,17 +239,7 @@ const AppShell: React.FC = () => {
 
       {/* Main Content Viewport */}
       <main className="flex-1">
-        {showMaintenanceGate ? (
-          <div className="relative z-10 mx-auto max-w-lg px-4 py-20 text-center">
-            <div className="rounded-3xl glass-panel p-10">
-              <AlertTriangle className="mx-auto h-10 w-10 text-[#FF607A]" />
-              <h1 className="mt-4 font-display text-2xl font-bold">Scheduled Maintenance</h1>
-              <p className="mt-2 text-sm text-[#4A6659] dark:text-[#91A89D]">
-                {siteSettings.maintenanceMessage}
-              </p>
-            </div>
-          </div>
-        ) : view.name === 'home' ? (
+        {view.name === 'home' ? (
           <HomeView onNavigateChat={navigateChat} onOpenAuth={openAuth} />
         ) : view.name === 'chat' ? (
           <ChatView
