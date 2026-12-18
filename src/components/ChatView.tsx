@@ -2,9 +2,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Ban,
+  CalendarRange,
   Edit3,
   EyeOff,
+  Filter,
   Flag,
+  GraduationCap,
   Info,
   LogOut,
   MessageSquare,
@@ -80,6 +83,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
   const [selectedRoomId, setSelectedRoomId] = useState<string>(initialRoomId || '');
   const [categoryFilter, setCategoryFilter] = useState<RoomCategory | 'all'>(initialCategory);
   const [searchQuery, setSearchQuery] = useState('');
+  const [campusFilter, setCampusFilter] = useState('');
+  const [sessionFilter, setSessionFilter] = useState('');
   const [showInfoDrawer, setShowInfoDrawer] = useState(false);
   const [mobileShowRoomList, setMobileShowRoomList] = useState(!initialRoomId);
 
@@ -315,23 +320,109 @@ export const ChatView: React.FC<ChatViewProps> = ({
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, selectedRoomId]);
 
+  const campusSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    if (activeParticipant.campusName?.trim()) set.add(activeParticipant.campusName.trim());
+    rooms.forEach((r) => r.campusName?.trim() && set.add(r.campusName.trim()));
+    members.forEach((m) => m.campusName?.trim() && set.add(m.campusName.trim()));
+    messages.forEach((m) => m.senderCampus?.trim() && set.add(m.senderCampus.trim()));
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [activeParticipant.campusName, rooms, members, messages]);
+
+  const sessionSuggestions = useMemo(() => {
+    const set = new Set<string>();
+    if (activeParticipant.session?.trim()) set.add(activeParticipant.session.trim());
+    rooms.forEach((r) => r.session?.trim() && set.add(r.session.trim()));
+    members.forEach((m) => m.session?.trim() && set.add(m.session.trim()));
+    messages.forEach((m) => m.senderSession?.trim() && set.add(m.senderSession.trim()));
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [activeParticipant.session, rooms, members, messages]);
+
+  const hasQuickFilter = Boolean(campusFilter.trim() || sessionFilter.trim());
+
+  const visibleMessages = useMemo(() => {
+    const cf = campusFilter.trim().toLowerCase();
+    const sf = sessionFilter.trim().toLowerCase();
+    return messages.filter((m) => {
+      if (blockedIds.has(m.senderId)) return false;
+      if (cf) {
+        const matchCampus =
+          (m.senderCampus || '').toLowerCase().includes(cf) ||
+          m.text.toLowerCase().includes(cf);
+        if (!matchCampus) return false;
+      }
+      if (sf) {
+        const matchSession =
+          (m.senderSession || '').toLowerCase().includes(sf) ||
+          m.text.toLowerCase().includes(sf);
+        if (!matchSession) return false;
+      }
+      return true;
+    });
+  }, [messages, blockedIds, campusFilter, sessionFilter]);
+
+  const filteredMembers = useMemo(() => {
+    const cf = campusFilter.trim().toLowerCase();
+    const sf = sessionFilter.trim().toLowerCase();
+    if (!cf && !sf) return members;
+    return members.filter((m) => {
+      if (cf && !(m.campusName || '').toLowerCase().includes(cf)) return false;
+      if (sf && !(m.session || '').toLowerCase().includes(sf)) return false;
+      return true;
+    });
+  }, [members, campusFilter, sessionFilter]);
+
   const filteredRooms = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const cf = campusFilter.trim().toLowerCase();
+    const sf = sessionFilter.trim().toLowerCase();
+
     return rooms.filter((r) => {
       if (categoryFilter !== 'all' && r.category !== categoryFilter) return false;
-      if (!q) return true;
-      return (
-        r.name.toLowerCase().includes(q) ||
-        r.description.toLowerCase().includes(q) ||
-        r.language.toLowerCase().includes(q)
-      );
-    });
-  }, [rooms, categoryFilter, searchQuery]);
+      if (
+        q &&
+        !r.name.toLowerCase().includes(q) &&
+        !r.description.toLowerCase().includes(q) &&
+        !r.language.toLowerCase().includes(q) &&
+        !(r.campusName || '').toLowerCase().includes(q) &&
+        !(r.session || '').toLowerCase().includes(q)
+      ) {
+        return false;
+      }
 
-  const visibleMessages = useMemo(
-    () => messages.filter((m) => !blockedIds.has(m.senderId)),
-    [messages, blockedIds]
-  );
+      const activeRoomHasDiscussionMatch =
+        r.id === selectedRoomId && (visibleMessages.length > 0 || filteredMembers.length > 0);
+
+      if (cf) {
+        const matchesRoomCampus =
+          (r.campusName || '').toLowerCase().includes(cf) ||
+          r.name.toLowerCase().includes(cf) ||
+          r.description.toLowerCase().includes(cf) ||
+          activeRoomHasDiscussionMatch;
+        if (!matchesRoomCampus) return false;
+      }
+
+      if (sf) {
+        const matchesRoomSession =
+          (r.session || '').toLowerCase().includes(sf) ||
+          r.name.toLowerCase().includes(sf) ||
+          r.description.toLowerCase().includes(sf) ||
+          activeRoomHasDiscussionMatch;
+        if (!matchesRoomSession) return false;
+      }
+
+      return true;
+    });
+  }, [
+    rooms,
+    categoryFilter,
+    searchQuery,
+    campusFilter,
+    sessionFilter,
+    selectedRoomId,
+    visibleMessages.length,
+    filteredMembers.length,
+  ]);
 
   const onlineUidSet = useMemo(() => new Set(onlineUsers.map((u) => u.uid)), [onlineUsers]);
 
@@ -375,6 +466,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
             displayName: finalName,
             username: activeParticipant.username,
             avatarUrl: (activeParticipant.avatarUrl || '').slice(0, 300000),
+            campusName: (activeParticipant.campusName || '').slice(0, 120),
+            session: (activeParticipant.session || '').slice(0, 40),
             joinedAt: serverTimestamp(),
             lastReadAt: serverTimestamp(),
           });
@@ -482,6 +575,8 @@ export const ChatView: React.FC<ChatViewProps> = ({
         senderName: activeParticipant.displayName,
         senderUsername: activeParticipant.username,
         senderAvatar: (activeParticipant.avatarUrl || '').slice(0, 300000),
+        senderCampus: (activeParticipant.campusName || '').slice(0, 120),
+        senderSession: (activeParticipant.session || '').slice(0, 40),
         text: textToSend,
         type: 'text',
         isEdited: false,
@@ -541,9 +636,121 @@ export const ChatView: React.FC<ChatViewProps> = ({
     return ts.toDate().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   };
 
+  const myCampus = activeParticipant.campusName?.trim() || '';
+  const mySession = activeParticipant.session?.trim() || '';
+  const isMyCampusSessionActive =
+    (Boolean(myCampus) && campusFilter.trim().toLowerCase() === myCampus.toLowerCase()) &&
+    (!mySession || sessionFilter.trim().toLowerCase() === mySession.toLowerCase());
+
   return (
     <div className="relative z-10 mx-auto max-w-7xl px-2 sm:px-6 lg:px-8 py-4 sm:py-6">
-      <div className="flex h-[calc(100vh-148px)] md:h-[calc(100vh-120px)] min-h-[540px] rounded-2xl glass-panel overflow-hidden">
+      <div className="flex flex-col h-[calc(100vh-148px)] md:h-[calc(100vh-120px)] min-h-[580px] rounded-2xl glass-panel overflow-hidden">
+        {/* Campus & Academic Session Quick-Filter Bar */}
+        <div className="flex flex-wrap items-center gap-2.5 px-3.5 sm:px-4 py-2.5 border-b border-[#061510]/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#129E75] dark:text-[#20C997] whitespace-nowrap shrink-0">
+            <Filter className="h-3.5 w-3.5" />
+            <span>Quick Filter</span>
+          </div>
+
+          <div className="relative flex-1 min-w-[160px] max-w-xs">
+            <GraduationCap className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#91A89D]" />
+            <input
+              type="text"
+              list="chat-campus-options"
+              value={campusFilter}
+              onChange={(e) => setCampusFilter(e.target.value)}
+              placeholder="Filter by campus name..."
+              aria-label="Filter rooms and discussions by campus name"
+              className="w-full rounded-xl border border-[#061510]/10 dark:border-white/10 bg-white/75 dark:bg-[#061510]/80 pl-8 pr-7 py-1.5 text-xs focus:border-[#20C997] focus:outline-none"
+            />
+            {campusFilter && (
+              <button
+                type="button"
+                onClick={() => setCampusFilter('')}
+                aria-label="Clear campus filter"
+                className="absolute right-2 top-1.5 p-0.5 text-[#91A89D] hover:text-[#FF607A]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <datalist id="chat-campus-options">
+              {campusSuggestions.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
+
+          <div className="relative w-40 sm:w-44">
+            <CalendarRange className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#91A89D]" />
+            <input
+              type="text"
+              list="chat-session-options"
+              value={sessionFilter}
+              onChange={(e) => setSessionFilter(e.target.value)}
+              placeholder="Session (e.g. 2022-23)"
+              aria-label="Filter rooms and discussions by academic session"
+              className="w-full rounded-xl border border-[#061510]/10 dark:border-white/10 bg-white/75 dark:bg-[#061510]/80 pl-8 pr-7 py-1.5 text-xs focus:border-[#20C997] focus:outline-none"
+            />
+            {sessionFilter && (
+              <button
+                type="button"
+                onClick={() => setSessionFilter('')}
+                aria-label="Clear session filter"
+                className="absolute right-2 top-1.5 p-0.5 text-[#91A89D] hover:text-[#FF607A]"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <datalist id="chat-session-options">
+              {sessionSuggestions.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
+          </div>
+
+          {(myCampus || mySession) && (
+            <button
+              type="button"
+              onClick={() => {
+                if (isMyCampusSessionActive) {
+                  setCampusFilter('');
+                  setSessionFilter('');
+                } else {
+                  setCampusFilter(myCampus);
+                  setSessionFilter(mySession);
+                }
+              }}
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                isMyCampusSessionActive
+                  ? 'bg-[#20C997] text-[#061510]'
+                  : 'border border-[#20C997]/35 bg-[#20C997]/10 text-[#129E75] dark:text-[#20C997] hover:bg-[#20C997]/20'
+              }`}
+            >
+              My Campus{mySession ? ' & Session' : ''}
+            </button>
+          )}
+
+          {hasQuickFilter && (
+            <div className="flex items-center gap-2 ml-auto text-xs text-[#4A6659] dark:text-[#91A89D] whitespace-nowrap">
+              <span className="font-mono-nums">
+                {filteredRooms.length} {filteredRooms.length === 1 ? 'room' : 'rooms'}
+                {isMember ? ` · ${visibleMessages.length} msgs` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setCampusFilter('');
+                  setSessionFilter('');
+                }}
+                className="rounded-lg border border-[#FF607A]/30 px-2.5 py-1 text-[11px] font-semibold text-[#FF607A] hover:bg-[#FF607A]/10"
+              >
+                Clear
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex-1 flex min-h-0">
         {/* Left Sidebar: Rooms Directory */}
         <aside
           className={`${
@@ -554,7 +761,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-semibold">Community Rooms</h2>
               <span className="font-mono-nums text-xs text-[#4A6659] dark:text-[#91A89D]">
-                {rooms.length} live
+                {filteredRooms.length} of {rooms.length} live
               </span>
             </div>
 
@@ -595,8 +802,20 @@ export const ChatView: React.FC<ChatViewProps> = ({
                 ))}
               </div>
             ) : filteredRooms.length === 0 ? (
-              <div className="p-6 text-center text-sm text-[#4A6659] dark:text-[#91A89D]">
-                No matching rooms found.
+              <div className="p-6 text-center text-sm text-[#4A6659] dark:text-[#91A89D] space-y-3">
+                <div>No matching rooms found.</div>
+                {hasQuickFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCampusFilter('');
+                      setSessionFilter('');
+                    }}
+                    className="rounded-xl border border-[#20C997]/40 px-3.5 py-1.5 text-xs font-semibold text-[#20C997] hover:bg-[#20C997]/10"
+                  >
+                    Clear Campus / Session Filter
+                  </button>
+                )}
               </div>
             ) : (
               filteredRooms.map((room) => {
@@ -643,6 +862,18 @@ export const ChatView: React.FC<ChatViewProps> = ({
                         </span>
                         <span aria-hidden="true">·</span>
                         <span className="font-mono-nums">{room.memberCount} members</span>
+                        {room.campusName && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">{room.campusName}</span>
+                          </>
+                        )}
+                        {room.session && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="font-mono-nums">{room.session}</span>
+                          </>
+                        )}
                         {room.minAge >= 18 && (
                           <>
                             <span aria-hidden="true">·</span>
@@ -690,11 +921,15 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       {activeRoom.name}
                     </h2>
                     <div className="flex items-center gap-2 text-xs text-[#4A6659] dark:text-[#91A89D]">
-                      <span className="font-mono-nums">
+                      <button
+                        type="button"
+                        onClick={() => isMember && setShowInfoDrawer((v) => !v)}
+                        className="font-mono-nums hover:text-[#20C997] transition-colors"
+                      >
                         {isMember
-                          ? `${members.filter((m) => onlineUidSet.has(m.uid)).length || 1} active`
+                          ? `${members.filter((m) => onlineUidSet.has(m.uid) || m.uid === activeParticipant.uid).length} active`
                           : `${activeRoom.memberCount} members`}
-                      </span>
+                      </button>
                       <span aria-hidden="true">·</span>
                       <span>{activeRoom.language}</span>
                       {activeParticipant.isGuest && (
@@ -835,10 +1070,28 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       {visibleMessages.length === 0 ? (
                         <div className="h-full flex flex-col items-center justify-center text-center py-12">
                           <MessageSquare className="h-8 w-8 text-[#20C997]/70" />
-                          <p className="mt-3 text-sm font-medium">No messages yet</p>
-                          <p className="mt-1 text-xs text-[#4A6659] dark:text-[#91A89D]">
-                            Start the conversation with a warm hello!
+                          <p className="mt-3 text-sm font-medium">
+                            {hasQuickFilter && messages.length > 0
+                              ? 'No discussions match this campus or session'
+                              : 'No messages yet'}
                           </p>
+                          <p className="mt-1 text-xs text-[#4A6659] dark:text-[#91A89D]">
+                            {hasQuickFilter && messages.length > 0
+                              ? 'Clear or adjust the quick-filter bar above to see all room messages.'
+                              : 'Start the conversation with a warm hello!'}
+                          </p>
+                          {hasQuickFilter && messages.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCampusFilter('');
+                                setSessionFilter('');
+                              }}
+                              className="mt-4 rounded-xl border border-[#20C997]/40 px-4 py-1.5 text-xs font-semibold text-[#20C997] hover:bg-[#20C997]/10"
+                            >
+                              Show All Discussions
+                            </button>
+                          )}
                         </div>
                       ) : (
                         visibleMessages.map((msg) => {
@@ -902,6 +1155,11 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                     >
                                       {msg.senderName}
                                     </button>
+                                  )}
+                                  {(msg.senderCampus || msg.senderSession) && (
+                                    <span className="text-[11px] text-[#20C997]/90 truncate max-w-[180px]">
+                                      · {[msg.senderCampus, msg.senderSession].filter(Boolean).join(' · ')}
+                                    </span>
                                   )}
                                   <span className="font-mono-nums text-[11px]">
                                     {formatTime(msg.createdAt)}
@@ -1124,11 +1382,13 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
                       <div className="mt-6 pt-4 border-t border-white/10">
                         <h4 className="font-display text-xs font-semibold text-[#91A89D] mb-3">
-                          Participants ({members.length})
+                          Participants ({filteredMembers.length}
+                          {hasQuickFilter ? ` of ${members.length}` : ''})
                         </h4>
                         <div className="space-y-2.5">
-                          {members.map((m) => {
+                          {filteredMembers.map((m) => {
                             const guest = m.uid.startsWith('guest_') || m.username === 'hidden_guest';
+                            const academicLabel = [m.campusName, m.session].filter(Boolean).join(' · ');
                             return guest ? (
                               <div
                                 key={m.uid}
@@ -1143,7 +1403,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                 <div className="min-w-0">
                                   <div className="text-xs font-semibold truncate">{m.displayName}</div>
                                   <div className="text-[11px] text-[#91A89D] truncate">
-                                    Hidden guest
+                                    {academicLabel || 'Hidden guest'}
                                   </div>
                                 </div>
                               </div>
@@ -1164,6 +1424,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                                   <div className="text-xs font-semibold truncate">{m.displayName}</div>
                                   <div className="text-[11px] text-[#91A89D] truncate">
                                     @{m.username}
+                                    {academicLabel ? ` · ${academicLabel}` : ''}
                                   </div>
                                 </div>
                               </button>
@@ -1178,6 +1439,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
             </>
           )}
         </section>
+        </div>
       </div>
 
       {reportTarget && activeRoom && (

@@ -67,6 +67,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
   const [roomDesc, setRoomDesc] = useState('');
   const [roomCategory, setRoomCategory] = useState<RoomCategory>('topic');
   const [roomLanguage, setRoomLanguage] = useState('English');
+  const [roomCampus, setRoomCampus] = useState('');
+  const [roomSession, setRoomSession] = useState('');
   const [roomMinAge, setRoomMinAge] = useState<number>(13);
   const [roomIsPublic, setRoomIsPublic] = useState(true);
   const [roomRetention, setRoomRetention] = useState<number>(168);
@@ -245,12 +247,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
     }
 
     try {
+      const cleanCampus = roomCampus.trim().slice(0, 120);
+      const cleanSession = roomSession.trim().slice(0, 40);
       if (editingRoomId) {
         await updateDoc(doc(db, 'chatRooms', editingRoomId), {
           name: roomName.trim().slice(0, 80),
           description: roomDesc.trim().slice(0, 400),
           category: roomCategory,
           language: roomLanguage.trim().slice(0, 50),
+          campusName: cleanCampus,
+          session: cleanSession,
           minAge: roomMinAge,
           isPublic: roomIsPublic,
           retentionHours: roomRetention,
@@ -265,6 +271,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
           description: roomDesc.trim().slice(0, 400),
           category: roomCategory,
           language: roomLanguage.trim().slice(0, 50),
+          campusName: cleanCampus,
+          session: cleanSession,
           coverImage:
             roomCategory === 'bangladesh'
               ? GENERATED_ASSETS.roomDhaka
@@ -287,6 +295,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
       setEditingRoomId(null);
       setRoomName('');
       setRoomDesc('');
+      setRoomCampus('');
+      setRoomSession('');
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, 'chatRooms');
     }
@@ -593,6 +603,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={roomCampus}
+                  onChange={(e) => setRoomCampus(e.target.value)}
+                  placeholder="Campus Name (optional)"
+                  className="rounded-xl border border-white/10 bg-[#061510] px-3 py-2 text-sm text-[#F4FFF9]"
+                />
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={roomSession}
+                  onChange={(e) => setRoomSession(e.target.value)}
+                  placeholder="Session (optional)"
+                  className="rounded-xl border border-white/10 bg-[#061510] px-3 py-2 text-sm text-[#F4FFF9]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
                 <select
                   value={roomMinAge}
                   onChange={(e) => setRoomMinAge(Number(e.target.value))}
@@ -634,6 +662,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
                       setEditingRoomId(null);
                       setRoomName('');
                       setRoomDesc('');
+                      setRoomCampus('');
+                      setRoomSession('');
                     }}
                     className="rounded-xl border border-white/10 px-4 py-2.5 text-sm"
                   >
@@ -656,6 +686,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
                   <div className="text-xs text-[#91A89D]">
                     {r.category} · {r.language} · {r.minAge}+ ·{' '}
                     <span className="font-mono-nums">{r.memberCount} members</span>
+                    {r.campusName ? ` · ${r.campusName}` : ''}
+                    {r.session ? ` · ${r.session}` : ''}
                   </div>
                 </div>
                 {isAdmin && (
@@ -668,6 +700,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
                         setRoomDesc(r.description);
                         setRoomCategory(r.category);
                         setRoomLanguage(r.language);
+                        setRoomCampus(r.campusName || '');
+                        setRoomSession(r.session || '');
                         setRoomMinAge(r.minAge);
                         setRoomIsPublic(r.isPublic);
                         setRoomRetention(r.retentionHours);

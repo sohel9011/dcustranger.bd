@@ -63,6 +63,8 @@ export interface ChatRoom {
   description: string;
   category: RoomCategory;
   language: string;
+  campusName?: string;
+  session?: string;
   coverImage?: string;
   isPublic: boolean;
   minAge: number;
@@ -83,6 +85,8 @@ export interface ChatMessage {
   senderName: string;
   senderUsername: string;
   senderAvatar?: string;
+  senderCampus?: string;
+  senderSession?: string;
   text: string;
   type: 'text' | 'system';
   isEdited: boolean;
@@ -97,6 +101,8 @@ export interface RoomMember {
   displayName: string;
   username: string;
   avatarUrl?: string;
+  campusName?: string;
+  session?: string;
   lastReadAt: Timestamp | null;
   joinedAt: Timestamp | null;
 }

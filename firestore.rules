@@ -146,12 +146,14 @@ service cloud.firestore {
 
     function isValidChatRoom(d) {
       return d.keys().hasAll(['name', 'slug', 'description', 'category', 'language', 'isPublic', 'minAge', 'createdBy', 'memberCount', 'messageCount', 'retentionHours', 'status', 'createdAt', 'updatedAt']) &&
-        d.keys().hasOnly(['name', 'slug', 'description', 'category', 'language', 'coverImage', 'isPublic', 'minAge', 'createdBy', 'memberCount', 'messageCount', 'retentionHours', 'moderators', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['name', 'slug', 'description', 'category', 'language', 'campusName', 'session', 'coverImage', 'isPublic', 'minAge', 'createdBy', 'memberCount', 'messageCount', 'retentionHours', 'moderators', 'status', 'createdAt', 'updatedAt']) &&
         d.name is string && d.name.size() >= 2 && d.name.size() <= 80 &&
         d.slug is string && d.slug.size() >= 2 && d.slug.size() <= 80 && d.slug.matches('^[a-z0-9\\-]+$') &&
         d.description is string && d.description.size() <= 400 &&
         d.category in ['bangladesh', 'worldwide', 'topic', 'language', 'interest'] &&
         d.language is string && d.language.size() >= 1 && d.language.size() <= 50 &&
+        (!('campusName' in d) || (d.campusName is string && d.campusName.size() <= 120)) &&
+        (!('session' in d) || (d.session is string && d.session.size() <= 40)) &&
         (!('coverImage' in d) || (d.coverImage is string && d.coverImage.size() <= 300000)) &&
         d.isPublic is bool &&
         d.minAge is int && (d.minAge == 13 || d.minAge == 18) &&
@@ -167,12 +169,14 @@ service cloud.firestore {
 
     function isValidChatMessage(d) {
       return d.keys().hasAll(['roomId', 'senderId', 'senderName', 'senderUsername', 'text', 'type', 'isEdited', 'isDeleted', 'createdAt', 'updatedAt']) &&
-        d.keys().hasOnly(['roomId', 'senderId', 'senderName', 'senderUsername', 'senderAvatar', 'text', 'type', 'isEdited', 'isDeleted', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['roomId', 'senderId', 'senderName', 'senderUsername', 'senderAvatar', 'senderCampus', 'senderSession', 'text', 'type', 'isEdited', 'isDeleted', 'createdAt', 'updatedAt']) &&
         isValidId(d.roomId) &&
         isValidId(d.senderId) &&
         d.senderName is string && d.senderName.size() >= 1 && d.senderName.size() <= 60 &&
         isValidUsername(d.senderUsername) &&
         (!('senderAvatar' in d) || (d.senderAvatar is string && d.senderAvatar.size() <= 300000)) &&
+        (!('senderCampus' in d) || (d.senderCampus is string && d.senderCampus.size() <= 120)) &&
+        (!('senderSession' in d) || (d.senderSession is string && d.senderSession.size() <= 40)) &&
         d.text is string && d.text.size() >= 1 && d.text.size() <= 1500 &&
         d.type in ['text', 'system'] &&
         d.isEdited is bool &&
@@ -183,12 +187,14 @@ service cloud.firestore {
 
     function isValidRoomMember(d) {
       return d.keys().hasAll(['uid', 'roomId', 'displayName', 'username', 'lastReadAt', 'joinedAt']) &&
-        d.keys().hasOnly(['uid', 'roomId', 'displayName', 'username', 'avatarUrl', 'lastReadAt', 'joinedAt']) &&
+        d.keys().hasOnly(['uid', 'roomId', 'displayName', 'username', 'avatarUrl', 'campusName', 'session', 'lastReadAt', 'joinedAt']) &&
         isValidId(d.uid) &&
         isValidId(d.roomId) &&
         d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 60 &&
         isValidUsername(d.username) &&
         (!('avatarUrl' in d) || (d.avatarUrl is string && d.avatarUrl.size() <= 300000)) &&
+        (!('campusName' in d) || (d.campusName is string && d.campusName.size() <= 120)) &&
+        (!('session' in d) || (d.session is string && d.session.size() <= 40)) &&
         d.lastReadAt is timestamp &&
         d.joinedAt is timestamp;
     }
@@ -446,7 +452,7 @@ service cloud.firestore {
           incoming().roomId == existing().roomId &&
           incoming().joinedAt == existing().joinedAt &&
           incoming().lastReadAt == request.time &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'avatarUrl', 'lastReadAt']) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'username', 'avatarUrl', 'campusName', 'session', 'lastReadAt']) &&
           (
             (isActiveUser() && isOwner(uid)) ||
             (isPublicYouthRoom(roomId) && isGuestId(uid))

@@ -33,6 +33,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
   const {
     firebaseUser,
     isAdmin,
+    onlineUsers,
     onlineCount,
     rooms,
     roomsLoading,
@@ -42,6 +43,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
 
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [seeding, setSeeding] = useState(false);
+  const [showOnlineList, setShowOnlineList] = useState(false);
 
   const handleSeedStarterRooms = async () => {
     if (!firebaseUser || !isAdmin) return;
@@ -84,19 +86,58 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-center">
             {/* Live Firebase Online Counter */}
-            <div className="inline-flex items-center gap-2.5 self-start text-sm font-medium text-[#4A6659] dark:text-[#91A89D]">
-              <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#20C997] opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#20C997]" />
-              </span>
-              <span className="font-mono-nums font-semibold text-[#061510] dark:text-[#F4FFF9]">
-                {onlineCount}
-              </span>
-              <span>
-                {onlineCount === 1 ? 'member online right now' : 'members online right now'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#FF607A] font-medium">dcustranger.bd</span>
+            <div className="relative self-start">
+              <button
+                type="button"
+                onClick={() => setShowOnlineList((v) => !v)}
+                className="inline-flex items-center gap-2.5 text-sm font-medium text-[#4A6659] dark:text-[#91A89D] hover:text-[#061510] dark:hover:text-[#F4FFF9] transition-colors"
+                title="View currently online members"
+              >
+                <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#20C997] opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#20C997]" />
+                </span>
+                <span className="font-mono-nums font-semibold text-[#061510] dark:text-[#F4FFF9]">
+                  {onlineCount}
+                </span>
+                <span>
+                  {onlineCount === 1 ? 'member online right now' : 'members online right now'}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="text-[#FF607A] font-medium">dcustranger.bd</span>
+              </button>
+
+              {showOnlineList && (
+                <div className="mt-2 w-72 rounded-2xl border border-[#061510]/15 dark:border-white/15 bg-white/95 dark:bg-[#081C16]/95 p-3.5 shadow-2xl backdrop-blur-xl z-20">
+                  <div className="flex items-center justify-between text-xs font-semibold mb-2">
+                    <span>Live Online ({onlineCount})</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowOnlineList(false)}
+                      className="text-[#91A89D] hover:text-[#20C997]"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  {onlineUsers.length === 0 ? (
+                    <p className="text-xs text-[#91A89D]">Connecting live presence...</p>
+                  ) : (
+                    <ul className="max-h-48 overflow-y-auto space-y-1.5 text-xs">
+                      {onlineUsers.map((u) => (
+                        <li
+                          key={u.uid}
+                          className="flex items-center justify-between gap-2 rounded-lg px-2 py-1 bg-black/[0.03] dark:bg-white/[0.04]"
+                        >
+                          <span className="font-medium truncate">{u.displayName}</span>
+                          <span className="text-[11px] text-[#20C997] shrink-0">
+                            {u.uid.startsWith('guest_') ? 'Hidden' : `@${u.username || 'member'}`}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )}
             </div>
 
             <h1 className="mt-5 font-display text-4xl sm:text-5xl lg:text-[56px] font-bold tracking-tight leading-[1.08] text-balance text-[#061510] dark:text-[#F4FFF9]">

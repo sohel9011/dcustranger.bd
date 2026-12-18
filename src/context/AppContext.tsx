@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
@@ -57,6 +57,8 @@ export interface ActiveParticipant {
   displayName: string;
   username: string;
   avatarUrl: string;
+  campusName?: string;
+  session?: string;
   isGuest: boolean;
   preferences: UserPreferences;
 }
@@ -80,6 +82,8 @@ interface OnboardingPayload {
 interface GuestSession {
   uid: string;
   displayName: string;
+  campusName?: string;
+  session?: string;
   preferences: UserPreferences;
   blocked: Array<{ uid: string; username?: string; displayName?: string }>;
 }
@@ -95,6 +99,8 @@ function loadOrCreateGuestSession(): GuestSession {
         return {
           uid: parsed.uid,
           displayName: parsed.displayName || 'Hidden Guest',
+          campusName: parsed.campusName || '',
+          session: parsed.session || '',
           preferences: parsed.preferences || {
             theme: 'dark',
             accent: 'emerald',
@@ -205,7 +211,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [adminDocRole, setAdminDocRole] = useState<'admin' | 'moderator' | null>(null);
 
   const [guestSession, setGuestSession] = useState<GuestSession>(() => loadOrCreateGuestSession());
-  const [onlineUsers, setOnlineUsers] = useState<PresenceSession[]>([]);
+  const [rawPresenceDocs, setRawPresenceDocs] = useState<PresenceSession[]>([]);
+  const [presenceNow, setPresenceNow] = useState(() => Date.now());
+  const prevPresenceUidRef = useRef<string | null>(null);
   const [rooms, setRooms] = useState<ChatRoom[]>([]);
   const [roomsLoading, setRoomsLoading] = useState(true);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
@@ -251,9 +259,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 1. Auth State Listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
-      setFirebaseUser(user);
-      setAuthReady(true);
-      if (!user) {
+      if (user) {
+        setAccountLoading(true);
+      } else {
+        setAccountLoading(false);
         setUserAccount(null);
         setUserProfile(null);
         setHasAdminDoc(false);
@@ -261,6 +270,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setBlocks([]);
         setNotifications([]);
       }
+      setFirebaseUser(user);
+      setAuthReady(true);
     });
     return unsub;
   }, []);
@@ -316,25 +327,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return unsub;
   }, []);
 
-  // 4. Live Presence listener (users seen within last 120 seconds)
+  // 4. Live Presence listener + real-time 10s staleness pruning (60s heartbeat window)
   useEffect(() => {
     const q = query(collection(db, 'presence'), where('status', '==', 'online'), limit(200));
     const unsub = onSnapshot(
       q,
       (snap) => {
-        const now = Date.now();
-        const active = snap.docs
-          .map((d) => d.data() as PresenceSession)
-          .filter((p) => {
-            if (!p.lastSeen) return true;
-            return now - p.lastSeen.toMillis() < 120_000;
-          });
-        setOnlineUsers(active);
+        setPresenceNow(Date.now());
+        setRawPresenceDocs(snap.docs.map((d) => d.data() as PresenceSession));
       },
       (err) => console.warn('Presence listener error:', err)
     );
-    return unsub;
+    const pruneTimer = window.setInterval(() => setPresenceNow(Date.now()), 10_000);
+    return () => {
+      unsub();
+      window.clearInterval(pruneTimer);
+    };
   }, []);
+
+  const onlineUsers = useMemo(
+    () =>
+      rawPresenceDocs.filter((p) => {
+        if (!p.lastSeen) return true;
+        return presenceNow - p.lastSeen.toMillis() < 60_000;
+      }),
+    [rawPresenceDocs, presenceNow]
+  );
 
   // 5. Public Community Rooms listener
   useEffect(() => {
@@ -461,6 +479,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         displayName: userProfile.displayName,
         username: userProfile.username,
         avatarUrl: userProfile.avatarUrl || '',
+        campusName: userProfile.campusName || '',
+        session: userProfile.session || '',
         isGuest: false,
         preferences: userAccount.preferences || {},
       };
@@ -470,6 +490,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       displayName: guestSession.displayName,
       username: 'hidden_guest',
       avatarUrl: '',
+      campusName: guestSession.campusName || '',
+      session: guestSession.session || '',
       isGuest: true,
       preferences: guestSession.preferences,
     };
@@ -478,11 +500,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 7. Real-Time Presence Heartbeat for BOTH verified members and hidden guests
   useEffect(() => {
     if (!authReady) return;
+    // Do not write transient guest presence while a signed-in account's profile is still loading
+    if (firebaseUser && accountLoading) return;
+
     const pUid = activeParticipant.uid;
     const pName = activeParticipant.displayName;
     const pUser = activeParticipant.username;
 
+    // Clean up previous identity's presence document when switching between Guest <-> Member
+    if (prevPresenceUidRef.current && prevPresenceUidRef.current !== pUid) {
+      deleteDoc(doc(db, 'presence', prevPresenceUidRef.current)).catch(() => {});
+    }
+    prevPresenceUidRef.current = pUid;
+
     const writePresence = (status: 'online' | 'away' | 'offline') => {
+      if (status === 'offline' && pUid.startsWith('guest_')) {
+        deleteDoc(doc(db, 'presence', pUid)).catch(() => {});
+        return;
+      }
       setDoc(doc(db, 'presence', pUid), {
         uid: pUid,
         displayName: pName.slice(0, 60),
@@ -494,7 +529,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     writePresence('online');
-    const interval = window.setInterval(() => writePresence('online'), 35_000);
+    const interval = window.setInterval(() => writePresence('online'), 20_000);
 
     const handleVisibility = () => {
       writePresence(document.visibilityState === 'hidden' ? 'away' : 'online');
@@ -504,14 +539,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handleUnload);
     window.addEventListener('beforeunload', handleUnload);
 
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handleUnload);
       window.removeEventListener('beforeunload', handleUnload);
     };
-  }, [authReady, activeParticipant.uid, activeParticipant.displayName, activeParticipant.username, currentPresenceRoom]);
+  }, [
+    authReady,
+    firebaseUser,
+    accountLoading,
+    activeParticipant.uid,
+    activeParticipant.displayName,
+    activeParticipant.username,
+    currentPresenceRoom,
+  ]);
 
   // 8. Sync Theme & Accent to <html> element
   useEffect(() => {
