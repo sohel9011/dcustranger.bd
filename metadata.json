@@ -1,0 +1,6 @@
+{
+  "name": "dcustranger",
+  "description": "Meet. Chat. Connect. Real-time moderated community chat platform and social profiles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

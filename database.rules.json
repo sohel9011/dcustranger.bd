@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presence": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['status', 'lastSeen']) && (newData.child('status').val() === 'online' || newData.child('status').val() === 'away' || newData.child('status').val() === 'offline')"
+      }
+    },
+    "typing": {
+      "$roomId": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['isTyping', 'displayName', 'updatedAt']) && newData.child('isTyping').isBoolean() && newData.child('displayName').isString() && newData.child('displayName').val().length <= 60"
+        }
+      }
+    }
+  }
+}
