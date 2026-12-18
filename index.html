@@ -607,10 +607,46 @@
         text-align: left;
         display: flex;
         flex-direction: column;
-        transition: transform 0.2s ease, border-color 0.2s ease;
+        box-shadow: 0 4px 16px rgba(6, 21, 16, 0.06);
+        transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease;
+        will-change: transform;
       }
 
-      .room-card:hover { transform: translateY(-2px); border-color: rgba(32, 201, 151, 0.4); }
+      html.dark .room-card {
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+      }
+
+      .room-card:hover,
+      .room-card:focus-visible {
+        transform: translateY(-4px) scale(1.015);
+        border-color: rgba(32, 201, 151, 0.48);
+        box-shadow: 0 18px 36px -10px rgba(6, 21, 16, 0.16), 0 0 0 1px rgba(32, 201, 151, 0.18);
+      }
+
+      html.dark .room-card:hover,
+      html.dark .room-card:focus-visible {
+        box-shadow: 0 20px 42px -12px rgba(0, 0, 0, 0.58), 0 0 24px -6px rgba(32, 201, 151, 0.2);
+      }
+
+      .room-card:active {
+        transform: translateY(-1px) scale(0.995);
+      }
+
+      .room-card h3 {
+        transition: color 0.2s ease;
+      }
+
+      .room-card:hover h3 {
+        color: var(--emerald-text);
+      }
+
+      .room-card .room-open-cta {
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      .room-card:hover .room-open-cta {
+        transform: translateX(3px);
+      }
 
       .room-card-img {
         position: relative;
@@ -625,10 +661,10 @@
         height: 100%;
         object-fit: cover;
         display: block;
-        transition: transform 0.3s ease;
+        transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
       }
 
-      .room-card:hover .room-card-img img { transform: scale(1.05); }
+      .room-card:hover .room-card-img img { transform: scale(1.06); }
 
       .room-card-img-meta {
         position: absolute;
@@ -1357,15 +1393,7 @@
       } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
       import { getDownloadURL, getStorage, ref as storageRef, uploadBytes } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js';
 
-      const firebaseConfig = {
-        projectId: 'turing-reducer-k5v9p',
-        appId: '1:692434569438:web:93dc1037358a7b19c01a4f',
-        apiKey: 'AIzaSyDP2f62qisSy19OwzqKVsdDsDnhFcqvnSY',
-        authDomain: 'turing-reducer-k5v9p.firebaseapp.com',
-        firestoreDatabaseId: 'ai-studio-59b85c6a-96f3-403c-9181-cd172dc12d12',
-        storageBucket: 'turing-reducer-k5v9p.firebasestorage.app',
-        messagingSenderId: '692434569438',
-      };
+      import firebaseConfig from './firebase-applet-config.json';
 
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
       const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
@@ -2703,7 +2731,7 @@
                   </div>
                   <div class="muted" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;">
                     <span>${esc(r.language)}</span>
-                    <span class="text-emerald" style="font-weight:600;display:inline-flex;align-items:center;gap:4px;">Open room ${ico('arrowRight', 14)}</span>
+                    <span class="text-emerald room-open-cta" style="font-weight:600;display:inline-flex;align-items:center;gap:4px;">Open room ${ico('arrowRight', 14)}</span>
                   </div>
                 </div>
               </button>`).join('')}
@@ -5299,7 +5327,13 @@
         else if (id === 'au-campus') state.signupCampus = e.target.value;
         else if (id === 'au-subject') state.signupSubject = e.target.value;
         else if (id === 'au-session') state.signupSession = e.target.value;
+        else if (id === 'ob-name') state.obDisplayName = e.target.value;
         else if (id === 'ob-username') { e.target.value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); state.obUsername = e.target.value; }
+        else if (id === 'ob-campus' || id === 'ac-campus') state.obCampusName = e.target.value;
+        else if (id === 'ob-subject' || id === 'ac-subject') state.obSubject = e.target.value;
+        else if (id === 'ob-session' || id === 'ac-session') state.obSession = e.target.value;
+        else if (id === 'ob-birth') state.obBirthYear = e.target.value;
+        else if (id === 'ob-bio') state.obBio = e.target.value;
       });
 
       document.addEventListener('change', async (e) => {
@@ -5312,6 +5346,9 @@
           updateQuickFilterStatsDom();
           return;
         }
+        if (el.id === 'ob-country') { state.obCountry = el.value; return; }
+        if (el.id === 'ob-lang') { state.obLanguage = el.value; return; }
+        if (el.id === 'ob-public') { state.obIsPublic = el.checked; return; }
         if (el.id === 'ambient-track-select') {
           state.ambientTrack = el.value;
           if (state.ambientPlaying) startAmbientEngine(state.ambientTrack);
@@ -5388,19 +5425,34 @@
             state.authError = err.message || 'Authentication failed.';
           } finally { state.authBusy = false; renderModal(); }
         } else if (form.id === 'onboarding-form') {
+          const dName = (document.getElementById('ob-name')?.value || state.obDisplayName || '').trim();
+          const uName = (document.getElementById('ob-username')?.value || state.obUsername || '').trim().toLowerCase();
+          const campus = (document.getElementById('ob-campus')?.value || state.obCampusName || '').trim();
+          const subject = (document.getElementById('ob-subject')?.value || state.obSubject || '').trim();
+          const session = (document.getElementById('ob-session')?.value || state.obSession || '').trim();
+          const birthRaw = (document.getElementById('ob-birth')?.value || state.obBirthYear || '').trim();
+          const birthYear = parseInt(birthRaw, 10);
+          const country = document.getElementById('ob-country')?.value || state.obCountry;
+          const lang = document.getElementById('ob-lang')?.value || state.obLanguage;
+          const bio = (document.getElementById('ob-bio')?.value || state.obBio || '').trim();
+          const isPublic = document.getElementById('ob-public')?.checked ?? state.obIsPublic;
+
+          state.obDisplayName = dName;
+          state.obUsername = uName;
+          state.obCampusName = campus;
+          state.obSubject = subject;
+          state.obSession = session;
+          state.obBirthYear = birthRaw;
+          state.obCountry = country;
+          state.obLanguage = lang;
+          state.obBio = bio;
+          state.obIsPublic = isPublic;
+
           state.authBusy = true; state.authError = ''; renderModal();
           try {
             const fu = state.firebaseUser;
-            const dName = document.getElementById('ob-name').value.trim();
-            const uName = document.getElementById('ob-username').value.trim().toLowerCase();
-            const campus = document.getElementById('ob-campus').value.trim();
-            const subject = document.getElementById('ob-subject').value.trim();
-            const session = document.getElementById('ob-session').value.trim();
-            const birthYear = parseInt(document.getElementById('ob-birth').value, 10);
-            const country = document.getElementById('ob-country').value;
-            const lang = document.getElementById('ob-lang').value;
-            const bio = document.getElementById('ob-bio').value.trim();
-            const isPublic = document.getElementById('ob-public').checked;
+            if (!dName) throw new Error('Please enter your Display Name.');
+            if (!campus || !subject || !session) throw new Error('Please fill Campus Name, Subject, and Session.');
             if (!/^[a-z0-9_]{3,24}$/.test(uName)) throw new Error('Username must be 3–24 chars (a-z, 0-9, _).');
             if (!(await checkUsernameAvailable(uName))) throw new Error('This username is already claimed.');
             const age = new Date().getFullYear() - birthYear;
@@ -5428,12 +5480,22 @@
           } catch (err) { state.authError = err.message || 'Could not save profile.'; }
           finally { state.authBusy = false; renderModal(); }
         } else if (form.id === 'academic-update-form') {
+          const c = (document.getElementById('ac-campus')?.value || state.obCampusName || '').trim();
+          const s = (document.getElementById('ac-subject')?.value || state.obSubject || '').trim();
+          const ss = (document.getElementById('ac-session')?.value || state.obSession || '').trim();
+
+          state.obCampusName = c;
+          state.obSubject = s;
+          state.obSession = ss;
+
+          if (!c || !s || !ss) {
+            state.authError = 'Please fill Campus Name, Subject, and Session.';
+            renderModal();
+            return;
+          }
+
           state.authBusy = true; state.authError = ''; renderModal();
           try {
-            const c = document.getElementById('ac-campus').value.trim();
-            const s = document.getElementById('ac-subject').value.trim();
-            const ss = document.getElementById('ac-session').value.trim();
-            if (!c || !s || !ss) throw new Error('Please fill Campus Name, Subject, and Session.');
             await updateMyProfile({ campusName: c, subject: s, session: ss });
             state.authModalOpen = false;
             pushToast('Campus, Subject & Session saved to your profile!', 'success');

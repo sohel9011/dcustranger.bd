@@ -275,7 +275,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
                 type="button"
                 key={room.id}
                 onClick={() => onNavigateChat(room.id)}
-                className="group text-left rounded-2xl glass-panel overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 flex flex-col"
+                className="group text-left rounded-2xl glass-panel overflow-hidden shadow-sm dark:shadow-[0_8px_24px_rgba(0,0,0,0.24)] transition-all duration-300 ease-out hover:-translate-y-1 hover:scale-[1.015] hover:border-[#20C997]/45 hover:shadow-[0_18px_36px_-10px_rgba(6,21,16,0.16),0_0_0_1px_rgba(32,201,151,0.18)] dark:hover:shadow-[0_20px_42px_-12px_rgba(0,0,0,0.58),0_0_24px_-6px_rgba(32,201,151,0.2)] active:scale-[0.995] flex flex-col"
               >
                 <div className="relative h-40 w-full overflow-hidden bg-[#081C16]">
                   <img
@@ -283,7 +283,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
                     alt={room.name}
                     referrerPolicy="no-referrer"
                     loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    className="h-full w-full object-cover transition-transform duration-400 ease-out group-hover:scale-[1.06]"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-[#061510]/90 via-[#061510]/30 to-transparent" />
                   <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs text-[#F4FFF9]/90">
@@ -304,7 +304,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
                   </div>
                   <div className="mt-4 pt-3 border-t border-[#061510]/8 dark:border-white/8 flex items-center justify-between text-xs text-[#4A6659] dark:text-[#91A89D]">
                     <span>{room.language}</span>
-                    <span className="font-semibold text-[#129E75] dark:text-[#20C997] inline-flex items-center gap-1">
+                    <span className="font-semibold text-[#129E75] dark:text-[#20C997] inline-flex items-center gap-1 transition-transform duration-200 group-hover:translate-x-0.5">
                       Open room <ArrowRight className="h-3.5 w-3.5" />
                     </span>
                   </div>
