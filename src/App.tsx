@@ -5,7 +5,6 @@ import {
   Megaphone,
   MessageSquare,
   Settings,
-  Shield,
   User,
   X,
 } from 'lucide-react';
@@ -44,8 +43,6 @@ const AppShell: React.FC = () => {
   const {
     firebaseUser,
     userProfile,
-    isAdmin,
-    isModerator,
     siteSettings,
     announcements,
     theme,
@@ -173,17 +170,6 @@ const AppShell: React.FC = () => {
             >
               Settings
             </button>
-            {(isAdmin || isModerator) && (
-              <button
-                type="button"
-                onClick={() => navigate({ name: 'admin' }, '/admin')}
-                className={`hover:text-[#FF607A] transition-colors whitespace-nowrap shrink-0 ${
-                  view.name === 'admin' ? 'text-[#FF607A] font-semibold' : ''
-                }`}
-              >
-                Admin
-              </button>
-            )}
           </nav>
 
           {/* Zone 3: 1 Primary Action */}
@@ -257,7 +243,11 @@ const AppShell: React.FC = () => {
             onOpenAuth={openAuth}
           />
         ) : view.name === 'admin' ? (
-          <AdminDashboard onNavigateProfile={(u) => navigateProfile(u)} />
+          <AdminDashboard
+            onNavigateProfile={(u) => navigateProfile(u)}
+            onNavigateHome={() => navigate({ name: 'home' }, '/')}
+            onNavigateChat={() => navigateChat()}
+          />
         ) : (
           /* Custom 404 Page */
           <div className="relative z-10 mx-auto max-w-xl px-4 py-20 text-center">
@@ -369,19 +359,15 @@ const AppShell: React.FC = () => {
         </button>
         <button
           type="button"
-          onClick={() =>
-            isAdmin || isModerator
-              ? navigate({ name: 'admin' }, '/admin')
-              : navigate({ name: 'settings' }, '/settings')
-          }
+          onClick={() => navigate({ name: 'settings' }, '/settings')}
           className={`flex flex-col items-center justify-center min-h-[44px] text-[11px] font-medium ${
-            view.name === 'settings' || view.name === 'admin'
+            view.name === 'settings'
               ? 'text-[#20C997]'
               : 'text-[#4A6659] dark:text-[#91A89D]'
           }`}
         >
-          {isAdmin || isModerator ? <Shield className="h-5 w-5" /> : <Settings className="h-5 w-5" />}
-          <span className="mt-0.5">{isAdmin || isModerator ? 'Admin' : 'Settings'}</span>
+          <Settings className="h-5 w-5" />
+          <span className="mt-0.5">Settings</span>
         </button>
       </nav>
 

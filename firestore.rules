@@ -364,7 +364,7 @@ service cloud.firestore {
 
     // 2. Public User Profiles (respects isPublic privacy setting)
     match /profiles/{uid} {
-      allow get: if isValidId(uid) && (existing().isPublic == true || isOwner(uid) || isModeratorOrAdmin());
+      allow get: if isValidId(uid) && (isOwner(uid) || (resource != null && existing().isPublic == true) || isModeratorOrAdmin());
       allow list: if existing().isPublic == true || (isSignedIn() && existing().uid == request.auth.uid) || isModeratorOrAdmin();
       allow create: if isValidId(uid) && isOwner(uid) &&
         isValidUserProfile(incoming()) &&

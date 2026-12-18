@@ -40,11 +40,17 @@ import type {
 
 interface AdminDashboardProps {
   onNavigateProfile: (username: string) => void;
+  onNavigateHome?: () => void;
+  onNavigateChat?: () => void;
 }
 
 type AdminSection = 'overview' | 'users' | 'rooms' | 'moderation' | 'website';
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfile }) => {
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({
+  onNavigateProfile,
+  onNavigateHome,
+  onNavigateChat,
+}) => {
   const {
     firebaseUser,
     isAdmin,
@@ -173,13 +179,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigateProfil
 
   if (!firebaseUser || (!isAdmin && !isModerator)) {
     return (
-      <div className="relative z-10 mx-auto max-w-xl px-4 py-16 text-center">
+      <div className="relative z-10 mx-auto max-w-xl px-4 py-20 text-center">
         <div className="rounded-3xl glass-panel p-10">
-          <ShieldAlert className="mx-auto h-10 w-10 text-[#FF607A]" />
-          <h2 className="mt-4 font-display text-2xl font-semibold">Restricted Access</h2>
+          <div className="font-mono-nums text-5xl font-bold text-[#20C997]">404</div>
+          <h1 className="mt-3 font-display text-2xl font-bold">Page Not Found</h1>
           <p className="mt-2 text-sm text-[#4A6659] dark:text-[#91A89D]">
-            Administrative privileges are verified securely via Firebase claims and the trusted admin registry.
+            The lounge or profile URL you visited does not exist or has moved.
           </p>
+          {(onNavigateHome || onNavigateChat) && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              {onNavigateHome && (
+                <button
+                  type="button"
+                  onClick={onNavigateHome}
+                  className="rounded-xl bg-[#20C997] px-5 py-2.5 text-sm font-semibold text-[#061510]"
+                >
+                  Go Home
+                </button>
+              )}
+              {onNavigateChat && (
+                <button
+                  type="button"
+                  onClick={onNavigateChat}
+                  className="rounded-xl border border-white/15 px-5 py-2.5 text-sm font-semibold"
+                >
+                  Explore Rooms
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );

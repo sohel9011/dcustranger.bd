@@ -1,6 +1,6 @@
 import type { RoomCategory, SiteSettings } from '../types/app';
 
-export const ADMIN_BOOTSTRAP_EMAIL = 'sohel901190@gmail.com';
+export const ADMIN_BOOTSTRAP_HASH = '24163d860521f2dc312790330149d0baef845e2c703cd2cdfc619f5d82f4ca9e';
 export const SITE_LOGO_URL = 'https://imgur.com/zYcOAew.png';
 
 export const GENERATED_ASSETS = {

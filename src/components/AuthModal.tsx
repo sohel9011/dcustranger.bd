@@ -152,7 +152,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const code = (err as { code?: string })?.code || '';
     const msg = (err as Error)?.message || 'Authentication failed.';
     if (code === 'auth/operation-not-allowed') {
-      return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). You can use Google Sign-In immediately or enable Email/Password in Firebase Console.';
+      return 'Email sign-in is temporarily unavailable. Please try Google Sign-In or try again shortly.';
     }
     if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
       return 'Incorrect email or password.';
@@ -304,7 +304,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       pushToast('Your dcustranger profile is live!', 'success');
       onClose();
     } catch (err) {
-      setErrorMsg((err as Error).message || 'Could not save profile.');
+      const msg = (err as Error)?.message || 'Could not save profile.';
+      if (/insufficient permissions|permission-denied/i.test(msg)) {
+        setErrorMsg(
+          'Could not finish setup due to server permissions. Please contact support or try again shortly.'
+        );
+      } else {
+        setErrorMsg(msg);
+      }
     } finally {
       setBusy(false);
     }

@@ -114,10 +114,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
         {/* Sidebar Tabs */}
-        <aside className="lg:col-span-3">
-          <div className="rounded-2xl glass-panel p-2 flex lg:flex-col gap-1 overflow-x-auto">
+        <aside className="lg:col-span-3 min-w-0">
+          <div className="rounded-2xl glass-panel p-2 flex lg:flex-col gap-1 overflow-x-auto max-w-full">
             {TABS.map((t) => (
               <button
                 type="button"
@@ -137,7 +137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </aside>
 
         {/* Main Content */}
-        <section className="lg:col-span-9 rounded-2xl glass-panel p-6 sm:p-8 space-y-6">
+        <section className="lg:col-span-9 min-w-0 rounded-2xl glass-panel p-5 sm:p-8 space-y-6">
           {tab === 'account' && (
             isSignedInAccount ? (
               <div className="space-y-6">

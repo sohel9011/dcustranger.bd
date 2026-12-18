@@ -103,15 +103,18 @@
         scroll-behavior: smooth;
         background: var(--bg);
         color: var(--text);
+        max-width: 100%;
+        overflow-x: clip;
       }
 
       body {
         margin: 0;
         min-height: 100vh;
+        max-width: 100%;
         background: var(--bg);
         color: var(--text);
         -webkit-font-smoothing: antialiased;
-        overflow-x: hidden;
+        overflow-x: clip;
       }
 
       button, input, textarea, select {
@@ -151,6 +154,9 @@
 
       .app-shell {
         min-height: 100vh;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: clip;
         display: flex;
         flex-direction: column;
         position: relative;
@@ -369,6 +375,8 @@
 
       main#main-viewport {
         flex: 1;
+        min-width: 0;
+        width: 100%;
         position: relative;
         z-index: 10;
       }
@@ -816,33 +824,79 @@
       .chat-shell {
         display: flex;
         flex-direction: column;
-        height: calc(100vh - 148px);
-        min-height: 580px;
+        min-height: calc(100dvh - 144px);
+        height: auto;
         border-radius: 18px;
         overflow: hidden;
       }
 
-      @media (min-width: 768px) { .chat-shell { height: calc(100vh - 120px); } }
+      @media (min-width: 768px) {
+        .chat-shell {
+          height: calc(100vh - 120px);
+          min-height: 580px;
+        }
+      }
 
       .quick-filter-bar {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         align-items: center;
-        gap: 10px;
-        padding: 10px 14px;
+        gap: 8px;
+        padding: 10px 12px;
         border-bottom: 1px solid var(--border);
         background: var(--surface-alt);
       }
 
-      .filter-input-wrap {
-        position: relative;
-        flex: 1;
-        min-width: 160px;
-        max-width: 280px;
+      .quick-filter-head {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
       }
 
-      .filter-input-wrap.dept-w { max-width: 225px; flex: 0 1 225px; min-width: 165px; }
-      .filter-input-wrap.session-w { max-width: 190px; flex: 0 1 190px; min-width: 150px; }
+      .filter-input-wrap {
+        position: relative;
+        min-width: 0;
+        width: 100%;
+      }
+
+      .filter-input-wrap.campus-w { grid-column: 1 / -1; }
+      .filter-input-wrap.dept-w,
+      .filter-input-wrap.session-w { grid-column: span 1; }
+
+      @media (max-width: 400px) {
+        .filter-input-wrap.dept-w,
+        .filter-input-wrap.session-w {
+          grid-column: 1 / -1;
+        }
+      }
+
+      .quick-filter-tail {
+        grid-column: 1 / -1;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .quick-filter-tail:empty { display: none; }
+
+      @media (min-width: 768px) {
+        .quick-filter-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 10px;
+          padding: 10px 14px;
+        }
+        .quick-filter-head { width: auto; }
+        .filter-input-wrap.campus-w { flex: 1 1 200px; min-width: 180px; max-width: 260px; }
+        .filter-input-wrap.dept-w { flex: 0 1 215px; min-width: 165px; max-width: 225px; }
+        .filter-input-wrap.session-w { flex: 0 1 180px; min-width: 150px; max-width: 195px; }
+        .quick-filter-tail { flex: 1 1 auto; width: auto; justify-content: flex-end; }
+      }
 
       .filter-icon {
         position: absolute;
@@ -978,20 +1032,82 @@
 
       .chat-header {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 12px 16px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding: 10px 12px;
         border-bottom: 1px solid var(--border);
+      }
+
+      .chat-header-main {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        width: 100%;
+      }
+
+      .chat-back-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        padding: 6px;
+        border-radius: 8px;
+      }
+
+      .chat-header-text {
+        flex: 1 1 0%;
+        min-width: 0;
+      }
+
+      .chat-header-meta {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px 6px;
+        font-size: 12px;
+        margin-top: 2px;
+      }
+
+      .chat-header-actions {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+        width: 100%;
+      }
+
+      .chat-header-actions .btn-secondary,
+      .chat-header-actions .btn-danger {
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+
+      @media (min-width: 768px) {
+        .chat-header {
+          flex-direction: row;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 16px;
+        }
+        .chat-header-main { flex: 1 1 0%; width: auto; gap: 12px; }
+        .chat-back-btn { display: none; }
+        .chat-header-actions { width: auto; flex-shrink: 0; justify-content: flex-end; }
       }
 
       .messages-scroll {
         flex: 1;
+        min-height: 280px;
         overflow-y: auto;
-        padding: 16px 20px;
+        padding: 14px 12px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 14px;
+      }
+      @media (min-width: 640px) {
+        .messages-scroll { padding: 16px 20px; gap: 16px; }
       }
 
       .msg-row {
@@ -1065,11 +1181,14 @@
 
       .composer-bar {
         position: relative;
-        padding: 12px 16px;
+        padding: 10px 12px;
         border-top: 1px solid var(--border);
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
+      }
+      @media (min-width: 640px) {
+        .composer-bar { padding: 12px 16px; gap: 8px; }
       }
 
       .emoji-popover {
@@ -1111,24 +1230,40 @@
       @media (min-width: 1024px) { .info-drawer.open { display: block; } }
 
       /* Profile, Settings, Admin Grids */
-      .page-pad { padding: 32px 0; }
-      .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
-      @media (min-width: 640px) { .grid-2 { grid-template-columns: repeat(2, 1fr); } }
-      .grid-3 { display: grid; grid-template-columns: 1fr; gap: 16px; }
-      @media (min-width: 640px) { .grid-3 { grid-template-columns: repeat(3, 1fr); } }
+      .page-pad { padding: 20px 0; }
+      @media (min-width: 640px) { .page-pad { padding: 32px 0; } }
+      .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      @media (min-width: 640px) { .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      .grid-3 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      @media (min-width: 640px) { .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .grid-2 > *, .grid-3 > * { min-width: 0; }
 
-      .settings-layout { display: grid; grid-template-columns: 1fr; gap: 24px; }
-      @media (min-width: 1024px) { .settings-layout { grid-template-columns: 3fr 9fr; } }
+      .settings-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .settings-layout > * { min-width: 0; }
+      @media (min-width: 1024px) { .settings-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 9fr); gap: 24px; } }
 
       .settings-tabs {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
         border-radius: 16px;
         padding: 8px;
         display: flex;
         gap: 4px;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
       }
+      .settings-tabs::-webkit-scrollbar { display: none; }
 
       @media (min-width: 1024px) { .settings-tabs { flex-direction: column; } }
+
+      .settings-panel {
+        border-radius: 18px;
+        padding: 20px;
+        min-width: 0;
+      }
+      @media (min-width: 640px) { .settings-panel { padding: 28px; } }
 
       .tab-btn {
         display: flex;
@@ -1210,14 +1345,16 @@
       /* Toasts & Modals */
       #toast-container {
         position: fixed;
-        top: 78px;
-        right: 16px;
+        top: 72px;
+        left: 12px;
+        right: 12px;
+        margin-left: auto;
         z-index: 60;
         display: flex;
         flex-direction: column;
         gap: 8px;
         max-width: 360px;
-        width: calc(100% - 32px);
+        width: auto;
         pointer-events: none;
       }
 
@@ -1491,7 +1628,7 @@
       const googleProvider = new GoogleAuthProvider();
       googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-      const ADMIN_BOOTSTRAP_EMAIL = 'sohel901190@gmail.com';
+      const ADMIN_BOOTSTRAP_HASH = '24163d860521f2dc312790330149d0baef845e2c703cd2cdfc619f5d82f4ca9e';
       const SITE_LOGO_URL = 'https://imgur.com/zYcOAew.png';
       const GUEST_STORAGE_KEY = 'dcustranger_hidden_session_v1';
       const ACADEMIC_DRAFT_KEY = 'dcustranger_signup_academic_v1';
@@ -1673,7 +1810,7 @@
         const code = err?.code || '';
         const msg = err?.message || 'Authentication failed.';
         if (code === 'auth/operation-not-allowed') {
-          return 'Email/Password sign-in is not yet enabled in Firebase Console (Authentication → Sign-in method). You can use Google Sign-In immediately or enable Email/Password in Firebase Console.';
+          return 'Email sign-in is temporarily unavailable. Please try Google Sign-In or try again shortly.';
         }
         if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
           return 'Incorrect email or password.';
@@ -1697,7 +1834,7 @@
           return 'Network error. Please check your internet connection and try again.';
         }
         if (code === 'auth/unauthorized-domain') {
-          return `Add "${window.location.hostname}" to Firebase Console → Authentication → Settings → Authorized domains to use Google Sign-In here, or use Email Sign-Up.`;
+          return 'Google Sign-In is unavailable on this domain right now. Please try Email Sign-Up instead.';
         }
         return msg;
       }
@@ -1970,6 +2107,7 @@
         accountLoading: false,
         userAccount: null,
         userProfile: null,
+        isBootstrapAdmin: false,
         hasAdminDoc: false,
         adminDocRole: null,
         guestSession: initialGuest,
@@ -2147,10 +2285,20 @@
         return '';
       }
 
+      async function sha256Hex(text) {
+        try {
+          const data = new TextEncoder().encode(String(text || '').trim().toLowerCase());
+          const buf = await crypto.subtle.digest('SHA-256', data);
+          return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+        } catch {
+          return '';
+        }
+      }
+
       function isAdmin() {
         const fu = state.firebaseUser;
         if (!fu) return false;
-        if (fu.email === ADMIN_BOOTSTRAP_EMAIL && fu.emailVerified) return true;
+        if (state.isBootstrapAdmin && fu.emailVerified) return true;
         return state.hasAdminDoc && state.adminDocRole === 'admin';
       }
 
@@ -2475,15 +2623,27 @@
           () => {}
         );
 
-        onAuthStateChanged(auth, (user) => {
+        onAuthStateChanged(auth, async (user) => {
           state.firebaseUser = user;
           state.authReady = true;
+          state.isBootstrapAdmin = false;
           if (user) {
             const fallback = user.displayName || user.email?.split('@')[0] || 'Member';
             if (!state.obDisplayName) state.obDisplayName = fallback;
             if (!state.obUsername) {
               const clean = fallback.toLowerCase().replace(/[^a-z0-9_]/g, '_').replace(/_+/g, '_').slice(0, 18);
               state.obUsername = clean.length >= 3 ? clean : `user_${Math.floor(100 + Math.random() * 900)}`;
+            }
+            if (user.email && user.emailVerified) {
+              sha256Hex(user.email).then((digest) => {
+                if (state.firebaseUser?.uid === user.uid && digest === ADMIN_BOOTSTRAP_HASH) {
+                  state.isBootstrapAdmin = true;
+                  if (state.view.name === 'admin') {
+                    startAdminListeners();
+                    renderMainView(true);
+                  }
+                }
+              });
             }
             startAccountListeners(user.uid);
           } else {
@@ -2492,6 +2652,7 @@
             state.accountLoading = false;
             state.userAccount = null;
             state.userProfile = null;
+            state.isBootstrapAdmin = false;
             state.hasAdminDoc = false;
             state.adminDocRole = null;
             state.blocks = [];
@@ -2787,8 +2948,6 @@
       function renderChrome() {
         const s = state.siteSettings;
         const v = state.view.name;
-        const mod = isModerator();
-        const admin = isAdmin();
         const logoHtml = s.logoUrl
           ? `<img src="${esc(s.logoUrl)}" alt="dcustranger logo" referrerpolicy="no-referrer" class="brand-logo" />`
           : '';
@@ -2810,7 +2969,6 @@
               <button type="button" class="nav-link ${v === 'chat' ? 'active' : ''}" data-action="nav-chat">Community</button>
               <button type="button" class="nav-link ${v === 'profile' ? 'active' : ''}" data-action="nav-profile">Profile</button>
               <button type="button" class="nav-link ${v === 'settings' ? 'active' : ''}" data-action="nav-settings">Settings</button>
-              ${(admin || mod) ? `<button type="button" class="nav-link admin ${v === 'admin' ? 'active' : ''}" data-action="nav-admin">Admin</button>` : ''}
             </nav>
             <div style="flex-shrink:0">${rightHtml}</div>
           </div>`;
@@ -2845,8 +3003,8 @@
           <button type="button" class="mobile-nav-btn ${v === 'profile' ? 'active' : ''}" data-action="nav-profile">
             ${ico('user', 20)}<span>Profile</span>
           </button>
-          <button type="button" class="mobile-nav-btn ${v === 'settings' || v === 'admin' ? 'active' : ''}" data-action="${(admin || mod) ? 'nav-admin' : 'nav-settings'}">
-            ${(admin || mod) ? ico('shield', 20) : ico('settings', 20)}<span>${(admin || mod) ? 'Admin' : 'Settings'}</span>
+          <button type="button" class="mobile-nav-btn ${v === 'settings' ? 'active' : ''}" data-action="nav-settings">
+            ${ico('settings', 20)}<span>Settings</span>
           </button>`;
 
         renderAnnouncement();
@@ -3001,7 +3159,7 @@
               <div class="text-emerald" style="display:inline-flex;">${ico('chat', 36)}</div>
               <h3 style="margin-top:12px;font-size:18px;font-weight:600;">No community rooms created yet</h3>
               <p class="muted" style="margin:6px auto 0;max-width:440px;font-size:14px;">
-                Community rooms are managed live from Firestore. Once an administrator initializes rooms, they appear here in real time.
+                Community rooms will appear here as soon as they are available.
               </p>
               ${isAdmin() ? `
                 <button type="button" data-action="seed-rooms" class="btn-primary" style="margin-top:20px;" ${state.seeding ? 'disabled' : ''}>
@@ -3478,17 +3636,17 @@
           panel = `
             <h2 style="font-size:20px;font-weight:700;">Notifications &amp; Sound</h2>
             <div style="margin-top:20px;display:flex;flex-direction:column;gap:14px;">
-              <label style="display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
-                <div><div style="font-size:14px;font-weight:600;">Message Sound Effects</div><div class="muted" style="font-size:12px;">Play a soft chime when new messages arrive in active rooms</div></div>
-                <input type="checkbox" data-pref="soundEnabled" ${prefs.soundEnabled !== false ? 'checked' : ''} style="width:16px;height:16px;accent-color:#20C997;" />
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
+                <div style="min-width:0;"><div style="font-size:14px;font-weight:600;">Message Sound Effects</div><div class="muted" style="font-size:12px;">Play a soft chime when new messages arrive in active rooms</div></div>
+                <input type="checkbox" data-pref="soundEnabled" ${prefs.soundEnabled !== false ? 'checked' : ''} style="width:16px;height:16px;flex-shrink:0;accent-color:#20C997;" />
               </label>
-              <label style="display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
-                <div><div style="font-size:14px;font-weight:600;">Browser Push Alerts</div><div class="muted" style="font-size:12px;">Receive desktop or mobile browser alerts when tabbed away</div></div>
-                <input type="checkbox" data-pref="browserNotifications" ${prefs.browserNotifications ? 'checked' : ''} style="width:16px;height:16px;accent-color:#20C997;" />
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
+                <div style="min-width:0;"><div style="font-size:14px;font-weight:600;">Browser Push Alerts</div><div class="muted" style="font-size:12px;">Receive desktop or mobile browser alerts when tabbed away</div></div>
+                <input type="checkbox" data-pref="browserNotifications" ${prefs.browserNotifications ? 'checked' : ''} style="width:16px;height:16px;flex-shrink:0;accent-color:#20C997;" />
               </label>
-              <label style="display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
-                <div><div style="font-size:14px;font-weight:600;">New Message Notifications</div><div class="muted" style="font-size:12px;">Highlight unread activity inside joined lounges</div></div>
-                <input type="checkbox" data-pref="messageNotifications" ${prefs.messageNotifications !== false ? 'checked' : ''} style="width:16px;height:16px;accent-color:#20C997;" />
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
+                <div style="min-width:0;"><div style="font-size:14px;font-weight:600;">New Message Notifications</div><div class="muted" style="font-size:12px;">Highlight unread activity inside joined lounges</div></div>
+                <input type="checkbox" data-pref="messageNotifications" ${prefs.messageNotifications !== false ? 'checked' : ''} style="width:16px;height:16px;flex-shrink:0;accent-color:#20C997;" />
               </label>
             </div>`;
         } else if (state.settingsTab === 'privacy') {
@@ -3496,20 +3654,20 @@
             <h2 style="font-size:20px;font-weight:700;">Privacy &amp; Safety</h2>
             <div style="margin-top:20px;display:flex;flex-direction:column;gap:20px;">
               ${isSignedIn ? `
-                <label style="display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
-                  <div>
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:16px;cursor:pointer;">
+                  <div style="min-width:0;">
                     <div style="font-size:14px;font-weight:600;">Public Profile Visibility</div>
-                    <div class="muted" style="font-size:12px;">When disabled, dcustranger.bd/profile/${esc(state.userProfile.username)} stays private.</div>
+                    <div class="muted" style="font-size:12px;overflow-wrap:anywhere;">When disabled, dcustranger.bd/profile/${esc(state.userProfile.username)} stays private.</div>
                   </div>
-                  <input type="checkbox" data-action="toggle-profile-public" ${state.userProfile.isPublic ? 'checked' : ''} style="width:16px;height:16px;accent-color:#20C997;" />
+                  <input type="checkbox" data-action="toggle-profile-public" ${state.userProfile.isPublic ? 'checked' : ''} style="width:16px;height:16px;flex-shrink:0;accent-color:#20C997;" />
                 </label>` : ''}
               <div>
                 <div style="font-size:14px;font-weight:600;margin-bottom:10px;">Blocked Users (${blocks.length})</div>
                 ${blocks.length === 0 ? `<p class="muted" style="font-size:14px;">You haven't blocked anyone.</p>` : blocks.map((b) => `
-                  <div style="display:flex;align-items:center;justify-content:space-between;border-radius:12px;border:1px solid var(--border);padding:12px 16px;margin-bottom:8px;">
-                    <div>
-                      <div style="font-size:14px;font-weight:600;">${esc(b.blockedDisplayName || 'Member')}</div>
-                      ${b.blockedUsername ? `<div class="muted" style="font-size:12px;">@${esc(b.blockedUsername)}</div>` : ''}
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-radius:12px;border:1px solid var(--border);padding:12px 16px;margin-bottom:8px;">
+                    <div style="min-width:0;">
+                      <div class="truncate" style="font-size:14px;font-weight:600;">${esc(b.blockedDisplayName || 'Member')}</div>
+                      ${b.blockedUsername ? `<div class="muted truncate" style="font-size:12px;">@${esc(b.blockedUsername)}</div>` : ''}
                     </div>
                     <button type="button" class="btn-secondary btn-sm" data-action="unblock-user" data-uid="${esc(b.blockedId)}">Unblock</button>
                   </div>`).join('')}
@@ -3536,9 +3694,9 @@
         } else {
           panel = isSignedIn ? `
             <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;padding-bottom:20px;border-bottom:1px solid var(--border);">
-              <div>
+              <div style="min-width:0;">
                 <h2 style="font-size:20px;font-weight:700;">Account Information</h2>
-                <p class="muted" style="margin-top:4px;font-size:14px;">${esc(state.userAccount.email)} · @${esc(state.userAccount.username)}</p>
+                <p class="muted" style="margin-top:4px;font-size:14px;overflow-wrap:anywhere;">${esc(state.userAccount.email)} · @${esc(state.userAccount.username)}</p>
               </div>
               <button type="button" class="btn-primary btn-sm" data-action="nav-profile">Edit Profile</button>
             </div>
@@ -3550,7 +3708,7 @@
             <form id="change-pw-form" style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);">
               <div style="display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:12px;"><span class="text-emerald">${ico('key', 16)}</span> Change Password</div>
               <div style="display:flex;flex-wrap:wrap;gap:10px;">
-                <input id="new-pw-input" type="password" minLength="6" placeholder="Enter new password (min 6 chars)" class="input" style="flex:1;min-width:220px;" />
+                <input id="new-pw-input" type="password" minLength="6" placeholder="Enter new password (min 6 chars)" class="input" style="flex:1 1 200px;min-width:0;" />
                 <button type="submit" class="btn-secondary">Update Password</button>
               </div>
             </form>
@@ -3559,17 +3717,17 @@
             </div>` : `
             <div style="display:flex;align-items:flex-start;gap:12px;">
               <div style="width:40px;height:40px;border-radius:12px;background:rgba(32,201,151,0.14);color:#20C997;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${ico('eyeOff', 20)}</div>
-              <div>
+              <div style="min-width:0;">
                 <h2 style="font-size:20px;font-weight:700;">Hidden Guest Identity</h2>
                 <p class="muted" style="margin-top:4px;font-size:14px;">You are chatting hiddenly without signing in. Set the nickname shown in community rooms below.</p>
               </div>
             </div>
             <form id="guest-alias-form" style="margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;">
-              <input id="settings-alias-input" type="text" maxlength="40" value="${esc(p.displayName)}" class="input" style="flex:1;min-width:200px;" />
+              <input id="settings-alias-input" type="text" maxlength="40" value="${esc(p.displayName)}" class="input" style="flex:1 1 180px;min-width:0;" />
               <button type="submit" class="btn-primary">Save Nickname</button>
             </form>
             <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-              <div>
+              <div style="min-width:0;">
                 <div style="font-weight:600;">Personal Profile (Optional)</div>
                 <div class="muted" style="font-size:12px;">Sign in only if you want a personal shareable profile or cross-device sync.</div>
               </div>
@@ -3591,7 +3749,7 @@
                   ${tabs.map((t) => `<button type="button" class="tab-btn ${state.settingsTab === t.id ? 'active' : ''}" data-action="set-settings-tab" data-tab="${t.id}">${ico(t.icon, 16)}<span>${t.label}</span></button>`).join('')}
                 </div>
               </aside>
-              <section class="glass-panel" style="border-radius:18px;padding:28px;">${panel}</section>
+              <section class="glass-panel settings-panel">${panel}</section>
             </div>
           </div>`;
       }
@@ -4449,10 +4607,16 @@
           <div class="container chat-wrap">
             <div class="glass-panel chat-shell">
               <div class="quick-filter-bar">
-                <div class="text-emerald" style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap;">
-                  ${ico('filter', 14)}<span>Quick Filter</span>
+                <div class="quick-filter-head">
+                  <div class="text-emerald" style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;white-space:nowrap;">
+                    ${ico('filter', 14)}<span>Quick Filter</span>
+                  </div>
+                  ${(myCampus || mySession) ? `
+                    <button type="button" id="btn-my-campus-filter" data-action="toggle-my-campus" class="btn-sm" style="border-radius:10px;padding:5px 10px;font-size:12px;font-weight:600;border:1px solid rgba(32,201,151,0.38);background:${isMyFilterActive ? '#20C997' : 'rgba(32,201,151,0.1)'};color:${isMyFilterActive ? '#061510' : 'var(--emerald-text)'};">
+                      My Campus${mySession ? ' &amp; Session' : ''}
+                    </button>` : ''}
                 </div>
-                <div class="filter-input-wrap">
+                <div class="filter-input-wrap campus-w">
                   <span class="filter-icon">${ico('campus', 14)}</span>
                   <input id="filter-campus" type="text" list="chat-campus-options" value="${esc(state.campusFilter)}" placeholder="Filter by campus name..." class="filter-input" />
                   <button type="button" id="clear-campus-x" class="filter-clear-x ${state.campusFilter ? '' : 'hidden'}" data-action="clear-campus-filter" aria-label="Clear campus filter">${ico('x', 13)}</button>
@@ -4471,15 +4635,11 @@
                 </div>
                 <div class="filter-input-wrap session-w">
                   <span class="filter-icon">${ico('session', 14)}</span>
-                  <input id="filter-session" type="text" list="chat-session-options" value="${esc(state.sessionFilter)}" placeholder="Session (e.g. 2022-23)" class="filter-input" />
+                  <input id="filter-session" type="text" list="chat-session-options" value="${esc(state.sessionFilter)}" placeholder="Session (2022-23)" class="filter-input" />
                   <button type="button" id="clear-session-x" class="filter-clear-x ${state.sessionFilter ? '' : 'hidden'}" data-action="clear-session-filter" aria-label="Clear session filter">${ico('x', 13)}</button>
                   <datalist id="chat-session-options"></datalist>
                 </div>
-                ${(myCampus || mySession) ? `
-                  <button type="button" id="btn-my-campus-filter" data-action="toggle-my-campus" class="btn-sm" style="border-radius:10px;font-weight:600;border:1px solid rgba(32,201,151,0.38);background:${isMyFilterActive ? '#20C997' : 'rgba(32,201,151,0.1)'};color:${isMyFilterActive ? '#061510' : 'var(--emerald-text)'};">
-                    My Campus${mySession ? ' &amp; Session' : ''}
-                  </button>` : ''}
-                <div id="chat-filter-stats" style="margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;"></div>
+                <div id="chat-filter-stats" class="quick-filter-tail" style="font-size:12px;"></div>
               </div>
 
               <div class="chat-body">
@@ -4705,26 +4865,26 @@
 
         const headerHtml = `
           <header class="chat-header">
-            <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-              <button type="button" data-action="mobile-back-rooms" aria-label="Back to room list" class="muted" style="padding:6px;display:${window.innerWidth < 768 ? 'inline-flex' : 'none'};">${ico('arrowLeft', 16)}</button>
-              <div style="min-width:0;">
-                <h2 class="truncate" style="font-size:17px;font-weight:600;">${esc(activeRoom.name)}</h2>
-                <div class="muted" style="display:flex;align-items:center;gap:8px;font-size:12px;margin-top:2px;">
+            <div class="chat-header-main">
+              <button type="button" data-action="mobile-back-rooms" aria-label="Back to room list" class="muted chat-back-btn">${ico('arrowLeft', 16)}</button>
+              <div class="chat-header-text">
+                <h2 class="truncate" style="font-size:16px;font-weight:600;">${esc(activeRoom.name)}</h2>
+                <div class="muted chat-header-meta">
                   <button type="button" id="chat-active-count-btn" data-action="toggle-info-drawer" class="font-mono-nums"></button>
                   <span>·</span><span>${esc(activeRoom.language)}</span>
                   ${p.isGuest ? `<span>·</span><span class="text-emerald" style="font-weight:600;">Hidden Mode</span>` : ''}
                 </div>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+            <div class="chat-header-actions">
               ${(() => {
                 const saved = isRoomBookmarked(activeRoom.id);
-                return `<button type="button" id="btn-header-bookmark" data-action="toggle-bookmark" data-room-id="${esc(activeRoom.id)}" title="${saved ? 'Remove from saved rooms' : 'Save room to bookmarks'}" aria-pressed="${saved ? 'true' : 'false'}" class="btn-secondary btn-sm ${saved ? 'saved' : ''}" style="padding:7px 10px;${saved ? 'border-color:rgba(32,201,151,0.55);color:var(--emerald-text);' : ''}">${ico(saved ? 'bookmarkFilled' : 'bookmark', 15)}<span style="margin-left:4px;">${saved ? 'Saved' : 'Save'}</span></button>`;
+                return `<button type="button" id="btn-header-bookmark" data-action="toggle-bookmark" data-room-id="${esc(activeRoom.id)}" title="${saved ? 'Remove from saved rooms' : 'Save room to bookmarks'}" aria-pressed="${saved ? 'true' : 'false'}" class="btn-secondary btn-sm ${saved ? 'saved' : ''}" style="${saved ? 'border-color:rgba(32,201,151,0.55);color:var(--emerald-text);' : ''}">${ico(saved ? 'bookmarkFilled' : 'bookmark', 14)}<span>${saved ? 'Saved' : 'Save'}</span></button>`;
               })()}
-              ${state.isMember ? `<button type="button" id="btn-toggle-audio-lounge" data-action="toggle-audio-lounge" title="Voice & Ambient Audio Lounge" class="btn-secondary btn-sm" style="padding:7px 10px;">${ico(state.voiceJoined ? 'mic' : 'headphones', 15)}<span id="header-voice-badge">${state.voicePeers.length > 0 ? ` Voice (${state.voicePeers.length})` : (state.ambientPlaying ? ' Playing' : ' Audio')}</span></button>` : ''}
-              ${state.isMember ? `<button type="button" data-action="toggle-info-drawer" title="Room info & members" class="btn-secondary btn-sm" style="padding:8px;">${ico('info', 16)}</button>` : ''}
-              <button type="button" data-action="nav-settings" title="Settings" class="btn-secondary btn-sm" style="padding:8px;">${ico('settings', 16)}</button>
-              ${state.isMember ? `<button type="button" data-action="leave-room" class="btn-danger" ${state.joiningOrLeaving ? 'disabled' : ''}>${ico('logout', 14)}<span>Leave Room</span></button>` : ''}
+              ${state.isMember ? `<button type="button" id="btn-toggle-audio-lounge" data-action="toggle-audio-lounge" title="Voice & Ambient Audio Lounge" class="btn-secondary btn-sm">${ico(state.voiceJoined ? 'mic' : 'headphones', 14)}<span id="header-voice-badge">${state.voicePeers.length > 0 ? ` Voice (${state.voicePeers.length})` : (state.ambientPlaying ? ' Playing' : ' Audio')}</span></button>` : ''}
+              ${state.isMember ? `<button type="button" data-action="toggle-info-drawer" title="Room info & members" class="btn-secondary btn-sm" style="padding:7px 9px;">${ico('info', 15)}</button>` : ''}
+              <button type="button" data-action="nav-settings" title="Settings" class="btn-secondary btn-sm" style="padding:7px 9px;">${ico('settings', 15)}</button>
+              ${state.isMember ? `<button type="button" data-action="leave-room" class="btn-danger" ${state.joiningOrLeaving ? 'disabled' : ''}>${ico('logout', 14)}<span>Leave</span></button>` : ''}
             </div>
           </header>`;
 
@@ -4779,8 +4939,8 @@
                   ${QUICK_EMOJIS.map((em) => `<button type="button" class="emoji-btn" data-action="insert-emoji" data-emoji="${em}">${em}</button>`).join('')}
                 </div>
                 <button type="button" data-action="toggle-emoji" aria-label="Toggle emoji picker" class="muted" style="padding:8px;">${ico('smile', 20)}</button>
-                <input id="chat-draft-input" type="text" maxlength="1500" value="${esc(state.draft)}" ${isSuspended() ? 'disabled' : ''} placeholder="${isSuspended() ? 'Account suspended' : `Message #${esc(activeRoom.slug)} as ${esc(p.displayName)}...`}" class="input" style="flex:1;" />
-                <button type="submit" class="btn-primary" ${isSuspended() ? 'disabled' : ''}>${ico('send', 16)}<span>Send</span></button>
+                <input id="chat-draft-input" type="text" maxlength="1500" value="${esc(state.draft)}" ${isSuspended() ? 'disabled' : ''} placeholder="${isSuspended() ? 'Account suspended' : `Message #${esc(activeRoom.slug)} as ${esc(p.displayName)}...`}" class="input" style="flex:1 1 0%;min-width:0;width:auto;" />
+                <button type="submit" class="btn-primary" style="flex-shrink:0;" ${isSuspended() ? 'disabled' : ''}>${ico('send', 16)}<span>Send</span></button>
               </form>
             </div>
             <aside id="chat-members-drawer" class="info-drawer ${state.showInfoDrawer ? 'open' : ''}"></aside>
@@ -5015,17 +5175,25 @@
         );
       }
 
+      function render404View() {
+        return `
+          <div class="container page-pad" style="max-width:560px;text-align:center;">
+            <div class="glass-panel" style="border-radius:24px;padding:40px;">
+              <div class="font-mono-nums text-emerald" style="font-size:48px;font-weight:700;">404</div>
+              <h1 style="margin-top:12px;font-size:24px;font-weight:700;">Page Not Found</h1>
+              <p class="muted" style="margin-top:8px;font-size:14px;">The lounge or profile URL you visited does not exist or has moved.</p>
+              <div style="margin-top:24px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+                <button type="button" class="btn-primary" data-action="nav-home">Go Home</button>
+                <button type="button" class="btn-secondary" data-action="nav-chat">Explore Rooms</button>
+              </div>
+            </div>
+          </div>`;
+      }
+
       function renderAdminView() {
         const admin = isAdmin(), mod = isModerator();
         if (!state.firebaseUser || (!admin && !mod)) {
-          return `
-            <div class="container page-pad" style="max-width:560px;text-align:center;">
-              <div class="glass-panel" style="border-radius:24px;padding:40px;">
-                <span class="text-coral">${ico('alert', 40)}</span>
-                <h2 style="margin-top:16px;font-size:24px;font-weight:700;">Restricted Access</h2>
-                <p class="muted" style="margin-top:8px;font-size:14px;">Administrative privileges are verified securely via Firebase claims and the trusted admin registry.</p>
-              </div>
-            </div>`;
+          return render404View();
         }
         const pendingReports = state.reports.filter((r) => r.status === 'pending').length;
         const navItems = [
@@ -5207,7 +5375,7 @@
                 <h1 style="font-size:28px;font-weight:700;">Admin &amp; Moderation Console</h1>
                 <p class="muted" style="margin-top:4px;font-size:14px;">Signed in as ${esc(state.firebaseUser.email)} (${admin ? 'Administrator' : 'Moderator'})</p>
               </div>
-              <div style="display:flex;gap:8px;overflow-x:auto;">
+              <div style="display:flex;gap:8px;overflow-x:auto;max-width:100%;min-width:0;">
                 ${navItems.map((n) => `<button type="button" data-action="set-admin-section" data-section="${n.id}" class="btn-sm ${state.adminSection === n.id ? 'btn-primary' : 'btn-secondary'}">${esc(n.label)}</button>`).join('')}
               </div>
             </div>
@@ -5239,18 +5407,7 @@
         } else if (v.name === 'admin') {
           vp.innerHTML = renderAdminView();
         } else {
-          vp.innerHTML = `
-            <div class="container page-pad" style="max-width:560px;text-align:center;">
-              <div class="glass-panel" style="border-radius:24px;padding:40px;">
-                <div class="font-mono-nums text-emerald" style="font-size:48px;font-weight:700;">404</div>
-                <h1 style="margin-top:12px;font-size:24px;font-weight:700;">Page Not Found</h1>
-                <p class="muted" style="margin-top:8px;font-size:14px;">The lounge or profile URL you visited does not exist or has moved.</p>
-                <div style="margin-top:24px;display:flex;justify-content:center;gap:12px;">
-                  <button type="button" class="btn-primary" data-action="nav-home">Go Home</button>
-                  <button type="button" class="btn-secondary" data-action="nav-chat">Explore Rooms</button>
-                </div>
-              </div>
-            </div>`;
+          vp.innerHTML = render404View();
         }
       }
 
@@ -5819,31 +5976,85 @@
             if (!dName) throw new Error('Please enter your Display Name.');
             if (!campus || !subject || !session) throw new Error('Please fill Campus Name, Subject, and Session.');
             if (!/^[a-z0-9_]{3,24}$/.test(uName)) throw new Error('Username must be 3–24 chars (a-z, 0-9, _).');
-            if (!(await checkUsernameAvailable(uName))) throw new Error('This username is already claimed.');
             const age = new Date().getFullYear() - birthYear;
             if (isNaN(birthYear) || age < 13) throw new Error('You must be at least 13 years old.');
+
+            const [uSnap, userSnap, profileSnap] = await Promise.all([
+              getDoc(doc(db, 'usernames', uName)),
+              getDoc(doc(db, 'users', fu.uid)),
+              getDoc(doc(db, 'profiles', fu.uid)),
+            ]);
+            if (uSnap.exists() && uSnap.data().uid !== fu.uid) {
+              throw new Error('This username is already claimed.');
+            }
+
+            const cleanDisplayName = dName.slice(0, 60);
+            const cleanCampus = campus.slice(0, 120);
+            const cleanSubject = subject.slice(0, 100);
+            const cleanSession = session.slice(0, 40);
+            const cleanInterests = Array.isArray(state.obInterests) && state.obInterests.length
+              ? state.obInterests.slice(0, 10).map((s) => String(s).trim().slice(0, 40)).filter(Boolean)
+              : ['Technology', 'Coffee & Adda'];
+            const prefs = {
+              theme: state.theme === 'light' ? 'light' : 'dark',
+              accent: state.accent === 'coral' ? 'coral' : 'emerald',
+              soundEnabled: true,
+              browserNotifications: false,
+              messageNotifications: true,
+              communityNotifications: true,
+              language: lang.slice(0, 50),
+              country,
+              messagePermission: 'community',
+            };
+
             const batch = writeBatch(db);
-            batch.set(doc(db, 'usernames', uName), { uid: fu.uid, username: uName, createdAt: serverTimestamp() });
-            batch.set(doc(db, 'users', fu.uid), {
-              uid: fu.uid, email: (fu.email || 'member@dcustranger.bd').slice(0, 254), displayName: dName.slice(0, 60),
-              username: uName, birthYear, campusName: campus.slice(0, 120), subject: subject.slice(0, 100), session: session.slice(0, 40),
-              isAdultVerified: age >= 18, role: 'member', accountStatus: 'active',
-              preferences: { theme: state.theme, accent: state.accent, soundEnabled: true, browserNotifications: false, messageNotifications: true, communityNotifications: true, language: lang.slice(0, 50), country, messagePermission: 'community' },
-              createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-            });
-            batch.set(doc(db, 'profiles', fu.uid), {
-              uid: fu.uid, username: uName, displayName: dName.slice(0, 60), bio: bio.slice(0, 500),
-              campusName: campus.slice(0, 120), subject: subject.slice(0, 100), session: session.slice(0, 40),
-              avatarUrl: fu.photoURL || '', coverUrl: '', country, preferredLanguage: lang,
-              interests: Array.isArray(state.obInterests) && state.obInterests.length ? state.obInterests.slice(0, 10) : ['Technology', 'Coffee & Adda'],
-              isPublic, accountStatus: 'active',
-              createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
-            });
+            if (!uSnap.exists()) {
+              batch.set(doc(db, 'usernames', uName), { uid: fu.uid, username: uName, createdAt: serverTimestamp() });
+            }
+            if (!userSnap.exists()) {
+              batch.set(doc(db, 'users', fu.uid), {
+                uid: fu.uid, email: (fu.email || 'member@dcustranger.bd').slice(0, 254), displayName: cleanDisplayName,
+                username: uName, birthYear, campusName: cleanCampus, subject: cleanSubject, session: cleanSession,
+                isAdultVerified: age >= 18, role: 'member', accountStatus: 'active',
+                preferences: prefs,
+                createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+              });
+            } else {
+              batch.update(doc(db, 'users', fu.uid), {
+                displayName: cleanDisplayName, username: uName, birthYear,
+                campusName: cleanCampus, subject: cleanSubject, session: cleanSession,
+                isAdultVerified: age >= 18, preferences: prefs, updatedAt: serverTimestamp(),
+              });
+            }
+            if (!profileSnap.exists()) {
+              batch.set(doc(db, 'profiles', fu.uid), {
+                uid: fu.uid, username: uName, displayName: cleanDisplayName, bio: bio.slice(0, 500),
+                campusName: cleanCampus, subject: cleanSubject, session: cleanSession,
+                avatarUrl: (fu.photoURL || '').slice(0, 300000), coverUrl: '', country, preferredLanguage: lang,
+                interests: cleanInterests,
+                isPublic: Boolean(isPublic), accountStatus: 'active',
+                createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+              });
+            } else {
+              batch.update(doc(db, 'profiles', fu.uid), {
+                username: uName, displayName: cleanDisplayName, bio: bio.slice(0, 500),
+                campusName: cleanCampus, subject: cleanSubject, session: cleanSession,
+                country, preferredLanguage: lang, interests: cleanInterests,
+                isPublic: Boolean(isPublic), updatedAt: serverTimestamp(),
+              });
+            }
             await batch.commit();
             try { localStorage.removeItem(ACADEMIC_DRAFT_KEY); } catch {}
             state.authModalOpen = false;
             pushToast('Your dcustranger profile is live!', 'success');
-          } catch (err) { state.authError = err.message || 'Could not save profile.'; }
+          } catch (err) {
+            if (err?.code === 'permission-denied' || /insufficient permissions/i.test(err?.message || '')) {
+              try { handleFirestoreError(err, OperationType.WRITE, `profiles/${state.firebaseUser?.uid || ''}`); } catch {}
+              state.authError = 'Could not finish setup due to server permissions. Please contact support or try again shortly.';
+            } else {
+              state.authError = err.message || 'Could not save profile.';
+            }
+          }
           finally { state.authBusy = false; renderModal(); }
         } else if (form.id === 'academic-update-form') {
           const c = (document.getElementById('ac-campus')?.value || state.obCampusName || '').trim();

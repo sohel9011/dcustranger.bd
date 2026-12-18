@@ -646,15 +646,38 @@ export const ChatView: React.FC<ChatViewProps> = ({
 
   return (
     <div className="relative z-10 mx-auto max-w-7xl px-2 sm:px-6 lg:px-8 py-4 sm:py-6">
-      <div className="flex flex-col h-[calc(100vh-148px)] md:h-[calc(100vh-120px)] min-h-[580px] rounded-2xl glass-panel overflow-hidden">
+      <div className="flex flex-col min-h-[calc(100dvh-144px)] md:h-[calc(100vh-120px)] md:min-h-[580px] rounded-2xl glass-panel overflow-hidden">
         {/* Campus & Academic Session Quick-Filter Bar */}
-        <div className="flex flex-wrap items-center gap-2.5 px-3.5 sm:px-4 py-2.5 border-b border-[#061510]/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#129E75] dark:text-[#20C997] whitespace-nowrap shrink-0">
-            <Filter className="h-3.5 w-3.5" />
-            <span>Quick Filter</span>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:flex md:flex-wrap items-center gap-2 sm:gap-2.5 px-3 sm:px-4 py-2.5 border-b border-[#061510]/10 dark:border-white/10 bg-black/[0.02] dark:bg-white/[0.02]">
+          <div className="sm:col-span-2 md:w-auto flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#129E75] dark:text-[#20C997] whitespace-nowrap shrink-0">
+              <Filter className="h-3.5 w-3.5" />
+              <span>Quick Filter</span>
+            </div>
+            {(myCampus || mySession) && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isMyCampusSessionActive) {
+                    setCampusFilter('');
+                    setSessionFilter('');
+                  } else {
+                    setCampusFilter(myCampus);
+                    setSessionFilter(mySession);
+                  }
+                }}
+                className={`md:hidden rounded-xl px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                  isMyCampusSessionActive
+                    ? 'bg-[#20C997] text-[#061510]'
+                    : 'border border-[#20C997]/35 bg-[#20C997]/10 text-[#129E75] dark:text-[#20C997] hover:bg-[#20C997]/20'
+                }`}
+              >
+                My Campus{mySession ? ' & Session' : ''}
+              </button>
+            )}
           </div>
 
-          <div className="relative flex-1 min-w-[160px] max-w-xs">
+          <div className="relative min-w-0 md:flex-1 md:min-w-[160px] md:max-w-xs">
             <GraduationCap className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#91A89D]" />
             <input
               type="text"
@@ -682,14 +705,14 @@ export const ChatView: React.FC<ChatViewProps> = ({
             </datalist>
           </div>
 
-          <div className="relative w-40 sm:w-44">
+          <div className="relative min-w-0 md:w-44">
             <CalendarRange className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#91A89D]" />
             <input
               type="text"
               list="chat-session-options"
               value={sessionFilter}
               onChange={(e) => setSessionFilter(e.target.value)}
-              placeholder="Session (e.g. 2022-23)"
+              placeholder="Session (2022-23)"
               aria-label="Filter rooms and discussions by academic session"
               className="w-full rounded-xl border border-[#061510]/10 dark:border-white/10 bg-white/75 dark:bg-[#061510]/80 pl-8 pr-7 py-1.5 text-xs focus:border-[#20C997] focus:outline-none"
             />
@@ -722,7 +745,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   setSessionFilter(mySession);
                 }
               }}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              className={`hidden md:inline-flex rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
                 isMyCampusSessionActive
                   ? 'bg-[#20C997] text-[#061510]'
                   : 'border border-[#20C997]/35 bg-[#20C997]/10 text-[#129E75] dark:text-[#20C997] hover:bg-[#20C997]/20'
@@ -908,21 +931,21 @@ export const ChatView: React.FC<ChatViewProps> = ({
           ) : (
             <>
               {/* Chat Header */}
-              <header className="flex items-center justify-between gap-3 px-4 py-3.5 border-b border-[#061510]/10 dark:border-white/10">
-                <div className="flex items-center gap-3 min-w-0">
+              <header className="flex flex-col md:flex-row md:items-center md:justify-between gap-2.5 md:gap-3 px-3 sm:px-4 py-3 border-b border-[#061510]/10 dark:border-white/10">
+                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                   <button
                     type="button"
                     onClick={() => setMobileShowRoomList(true)}
                     aria-label="Back to room list"
-                    className="md:hidden rounded-lg p-2 text-[#91A89D] hover:bg-white/5"
+                    className="md:hidden rounded-lg p-1.5 shrink-0 text-[#91A89D] hover:bg-white/5"
                   >
                     <ArrowLeft className="h-4 w-4" />
                   </button>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <h2 className="font-display text-base sm:text-lg font-semibold truncate">
                       {activeRoom.name}
                     </h2>
-                    <div className="flex items-center gap-2 text-xs text-[#4A6659] dark:text-[#91A89D]">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#4A6659] dark:text-[#91A89D]">
                       <button
                         type="button"
                         onClick={() => isMember && setShowInfoDrawer((v) => !v)}
@@ -944,7 +967,7 @@ export const ChatView: React.FC<ChatViewProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 md:shrink-0">
                   {isMember && (
                     <button
                       type="button"
@@ -968,10 +991,10 @@ export const ChatView: React.FC<ChatViewProps> = ({
                       type="button"
                       disabled={joiningOrLeaving}
                       onClick={handleLeaveRoom}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF607A]/30 bg-[#FF607A]/10 px-3 py-2 text-xs font-semibold text-[#FF607A] hover:bg-[#FF607A]/20 whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF607A]/30 bg-[#FF607A]/10 px-3 py-1.5 text-xs font-semibold text-[#FF607A] hover:bg-[#FF607A]/20 whitespace-nowrap"
                     >
                       <LogOut className="h-3.5 w-3.5" />
-                      <span className="hidden sm:inline">Leave Room</span>
+                      <span>Leave</span>
                     </button>
                   )}
                 </div>

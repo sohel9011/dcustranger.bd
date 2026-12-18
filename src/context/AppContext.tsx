@@ -31,7 +31,7 @@ import {
   handleFirestoreError,
   OperationType,
 } from '../lib/firebase';
-import { ADMIN_BOOTSTRAP_EMAIL, DEFAULT_SITE_SETTINGS } from '../lib/constants';
+import { ADMIN_BOOTSTRAP_HASH, DEFAULT_SITE_SETTINGS } from '../lib/constants';
 import type {
   Announcement,
   ChatRoom,
@@ -204,6 +204,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [accountLoading, setAccountLoading] = useState(false);
   const [userAccount, setUserAccount] = useState<UserAccount | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [isBootstrapAdmin, setIsBootstrapAdmin] = useState(false);
   const [hasAdminDoc, setHasAdminDoc] = useState(false);
   const [adminDocRole, setAdminDocRole] = useState<'admin' | 'moderator' | null>(null);
 
@@ -256,8 +257,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 1. Auth State Listener
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => {
+      setIsBootstrapAdmin(false);
       if (user) {
         setAccountLoading(true);
+        if (user.email && user.emailVerified && typeof crypto !== 'undefined' && crypto.subtle) {
+          const encoded = new TextEncoder().encode(user.email.trim().toLowerCase());
+          crypto.subtle
+            .digest('SHA-256', encoded)
+            .then((buf) => {
+              const hex = Array.from(new Uint8Array(buf))
+                .map((b) => b.toString(16).padStart(2, '0'))
+                .join('');
+              if (hex === ADMIN_BOOTSTRAP_HASH) {
+                setIsBootstrapAdmin(true);
+              }
+            })
+            .catch(() => {});
+        }
       } else {
         setAccountLoading(false);
         setUserAccount(null);
@@ -563,9 +579,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const isAdmin = useMemo(() => {
     if (!firebaseUser) return false;
-    if (firebaseUser.email === ADMIN_BOOTSTRAP_EMAIL && firebaseUser.emailVerified) return true;
+    if (isBootstrapAdmin && firebaseUser.emailVerified) return true;
     return hasAdminDoc && adminDocRole === 'admin';
-  }, [firebaseUser, hasAdminDoc, adminDocRole]);
+  }, [firebaseUser, isBootstrapAdmin, hasAdminDoc, adminDocRole]);
 
   const isModerator = useMemo(() => {
     if (isAdmin) return true;
@@ -653,76 +669,121 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!/^[a-z0-9_]{3,24}$/.test(cleanUsername)) {
       throw new Error('Username must be 3–24 characters using letters, numbers, or underscores.');
     }
-    const available = await checkUsernameAvailable(cleanUsername);
-    if (!available) {
-      throw new Error('This username is already claimed. Please pick another.');
-    }
     const currentYear = new Date().getFullYear();
     const age = currentYear - payload.birthYear;
     if (age < 13) {
       throw new Error('You must be at least 13 years old to join dcustranger.');
     }
 
-    const batch = writeBatch(db);
     const usernameRef = doc(db, 'usernames', cleanUsername);
     const userRef = doc(db, 'users', firebaseUser.uid);
     const profileRef = doc(db, 'profiles', firebaseUser.uid);
 
-    batch.set(usernameRef, {
-      uid: firebaseUser.uid,
-      username: cleanUsername,
-      createdAt: serverTimestamp(),
-    });
+    const [uSnap, userSnap, profileSnap] = await Promise.all([
+      getDoc(usernameRef),
+      getDoc(userRef),
+      getDoc(profileRef),
+    ]);
+    if (uSnap.exists() && uSnap.data().uid !== firebaseUser.uid) {
+      throw new Error('This username is already claimed. Please pick another.');
+    }
 
+    const batch = writeBatch(db);
+    if (!uSnap.exists()) {
+      batch.set(usernameRef, {
+        uid: firebaseUser.uid,
+        username: cleanUsername,
+        createdAt: serverTimestamp(),
+      });
+    }
+
+    const cleanDisplayName = payload.displayName.trim().slice(0, 60);
     const cleanCampus = payload.campusName.trim().slice(0, 120);
     const cleanSubject = payload.subject.trim().slice(0, 100);
     const cleanSession = payload.session.trim().slice(0, 40);
+    const cleanInterests = payload.interests
+      .slice(0, 10)
+      .map((s) => s.trim().slice(0, 40))
+      .filter(Boolean);
+    const prefs = {
+      theme: localTheme,
+      accent: localAccent,
+      soundEnabled: true,
+      browserNotifications: false,
+      messageNotifications: true,
+      communityNotifications: true,
+      language: payload.preferredLanguage.slice(0, 50),
+      country: payload.country.slice(0, 80),
+      messagePermission: 'community',
+    };
 
-    batch.set(userRef, {
-      uid: firebaseUser.uid,
-      email: (firebaseUser.email || 'member@dcustranger.bd').slice(0, 254),
-      displayName: payload.displayName.trim().slice(0, 60),
-      username: cleanUsername,
-      birthYear: payload.birthYear,
-      campusName: cleanCampus,
-      subject: cleanSubject,
-      session: cleanSession,
-      isAdultVerified: age >= 18,
-      role: 'member',
-      accountStatus: 'active',
-      preferences: {
-        theme: localTheme,
-        accent: localAccent,
-        soundEnabled: true,
-        browserNotifications: false,
-        messageNotifications: true,
-        communityNotifications: true,
-        language: payload.preferredLanguage.slice(0, 50),
-        country: payload.country.slice(0, 80),
-        messagePermission: 'community',
-      },
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    if (!userSnap.exists()) {
+      batch.set(userRef, {
+        uid: firebaseUser.uid,
+        email: (firebaseUser.email || 'member@dcustranger.bd').slice(0, 254),
+        displayName: cleanDisplayName,
+        username: cleanUsername,
+        birthYear: payload.birthYear,
+        campusName: cleanCampus,
+        subject: cleanSubject,
+        session: cleanSession,
+        isAdultVerified: age >= 18,
+        role: 'member',
+        accountStatus: 'active',
+        preferences: prefs,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.update(userRef, {
+        displayName: cleanDisplayName,
+        username: cleanUsername,
+        birthYear: payload.birthYear,
+        campusName: cleanCampus,
+        subject: cleanSubject,
+        session: cleanSession,
+        isAdultVerified: age >= 18,
+        preferences: prefs,
+        updatedAt: serverTimestamp(),
+      });
+    }
 
-    batch.set(profileRef, {
-      uid: firebaseUser.uid,
-      username: cleanUsername,
-      displayName: payload.displayName.trim().slice(0, 60),
-      bio: payload.bio.trim().slice(0, 500),
-      campusName: cleanCampus,
-      subject: cleanSubject,
-      session: cleanSession,
-      avatarUrl: (payload.avatarUrl || '').slice(0, 300000),
-      coverUrl: (payload.coverUrl || '').slice(0, 300000),
-      country: payload.country.trim().slice(0, 80),
-      preferredLanguage: payload.preferredLanguage.trim().slice(0, 60),
-      interests: payload.interests.slice(0, 10).map((s) => s.trim().slice(0, 40)),
-      isPublic: payload.isPublic,
-      accountStatus: 'active',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    if (!profileSnap.exists()) {
+      batch.set(profileRef, {
+        uid: firebaseUser.uid,
+        username: cleanUsername,
+        displayName: cleanDisplayName,
+        bio: payload.bio.trim().slice(0, 500),
+        campusName: cleanCampus,
+        subject: cleanSubject,
+        session: cleanSession,
+        avatarUrl: (payload.avatarUrl || '').slice(0, 300000),
+        coverUrl: (payload.coverUrl || '').slice(0, 300000),
+        country: payload.country.trim().slice(0, 80),
+        preferredLanguage: payload.preferredLanguage.trim().slice(0, 60),
+        interests: cleanInterests,
+        isPublic: payload.isPublic,
+        accountStatus: 'active',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.update(profileRef, {
+        username: cleanUsername,
+        displayName: cleanDisplayName,
+        bio: payload.bio.trim().slice(0, 500),
+        campusName: cleanCampus,
+        subject: cleanSubject,
+        session: cleanSession,
+        avatarUrl: (payload.avatarUrl || '').slice(0, 300000),
+        coverUrl: (payload.coverUrl || '').slice(0, 300000),
+        country: payload.country.trim().slice(0, 80),
+        preferredLanguage: payload.preferredLanguage.trim().slice(0, 60),
+        interests: cleanInterests,
+        isPublic: payload.isPublic,
+        updatedAt: serverTimestamp(),
+      });
+    }
 
     try {
       await batch.commit();

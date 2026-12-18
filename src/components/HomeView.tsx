@@ -254,7 +254,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onNavigateChat, onOpenAuth }
             <MessageSquare className="mx-auto h-9 w-9 text-[#20C997]" />
             <h3 className="mt-3 font-display text-lg font-semibold">No community rooms created yet</h3>
             <p className="mt-1.5 text-sm text-[#4A6659] dark:text-[#91A89D] max-w-md mx-auto">
-              Community rooms are managed live from Firestore. Once an administrator creates or initializes rooms, they appear here in real time.
+              Community rooms will appear here as soon as they are available.
             </p>
             {isAdmin && (
               <button
